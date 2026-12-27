@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+build/
+*.iml
+.idea/
+.DS_Store
+# Never commit a client's papers, tenders or records.
+/data/
