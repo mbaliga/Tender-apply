@@ -119,6 +119,7 @@ class AppTest {
         val desk = desk()
         desk.take(Intake.text(alert, "a"))
         desk.start(key)
+        assertThrows("a form with no file was checked", Refused::class.java) { desk.setChecked(key, "form-1.1", true) }
         desk.attach(key, "form-1.1", desk.store.keep("info.pdf", byteArrayOf(1)))
         desk.setChecked(key, "form-1.1", true)
         fun state() = desk.status(desk.find(key))!!.items.single { it.item.id == "form-1.1" }.state
@@ -140,7 +141,7 @@ class AppTest {
         assertTrue(files.toString(), "1 Eligibility/PAN card - pan.pdf" in files)
         val start = out.resolve("Start here.txt").readText()
         assertTrue(start, "This docket isn't complete." in start && "Closes: 11 January 2027, 6:00 PM" in start)
-        assertTrue(start, start.substringAfter("Runs out before").substringBefore("Not checked").contains("Labour registration"))
+        assertTrue(start, start.substringAfter("Runs out before").substringBefore("Not filled").contains("Labour registration"))
         assertTrue("(2)" in Export(desk).write(key).name)
     }
 

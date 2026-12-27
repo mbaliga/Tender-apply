@@ -125,7 +125,10 @@ class Desk(val store: Store, private val clock: () -> LocalDate = LocalDate::now
 
     fun setNeeded(key: String, item: String, needed: Boolean) = docket(key) { it.copy(notNeeded = if (needed) it.notNeeded - item else it.notNeeded + item) }
 
-    fun setChecked(key: String, item: String, checked: Boolean) = docket(key) { it.copy(checked = if (checked) it.checked + item else it.checked - item) }
+    fun setChecked(key: String, item: String, checked: Boolean) = docket(key) {
+        if (checked && item !in it.files) throw Refused("Add the filled form first.")
+        it.copy(checked = if (checked) it.checked + item else it.checked - item)
+    }
 
     fun addOwn(key: String, title: String) {
         if (title.isBlank()) throw Refused("Say what the tender asks for.")

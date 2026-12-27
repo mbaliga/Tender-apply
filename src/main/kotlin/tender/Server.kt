@@ -70,6 +70,7 @@ class Server(private val desk: Desk, port: Int = 0, private val openFolder: (Pat
         val (name, type) = when (path) {
             "/" -> "index.html" to "text/html; charset=utf-8"
             "/app.css" -> "app.css" to "text/css; charset=utf-8"
+            "/app.svg" -> "app.svg" to "image/svg+xml"
             "/app.js" -> "app.js" to "text/javascript; charset=utf-8"
             else -> return send(exchange, 404, "text/plain", "Not here.".toByteArray())
         }
@@ -128,7 +129,7 @@ class Server(private val desk: Desk, port: Int = 0, private val openFolder: (Pat
             "export" -> {
                 val folder = Export(desk).write(s("key"))
                 runCatching { openFolder(folder) }
-                return "Saved in $folder"
+                return "Saved in ${desk.store.home.fileName}, dockets, ${folder.fileName}"
             }
             else -> throw Refused("The app doesn't know \"$name\".")
         }

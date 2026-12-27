@@ -15,10 +15,9 @@ function el(tag, props = {}, ...children) {
     if (value === null || value === undefined || value === false) continue;
     if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
     else if (name === "class") node.className = value;
-    else if (name === "value") node.value = value;
     else node.setAttribute(name, value === true ? "" : value);
   }
-  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  node.append(...children.flat(9).filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
 const button = (words, onclick, cls = "quiet", more = {}) => el("button", { type: "button", class: cls, onclick, ...more }, words);
@@ -47,7 +46,7 @@ async function call(name, body, query) {
   }
   state = answer;
   say(answer.say, name === "export");
-  draw();
+  draw(name === "company" ? {} : unsaved());
   return true;
 }
 
@@ -61,6 +60,10 @@ function go(next) {
 
 /** "1250000" as ₹12,50,000. */
 const rupees = (value) => "₹" + Number(value).toLocaleString("en-IN");
+/** A date and time as people write them. Anything else stays as it is. */
+const when = (text) => /^\d{4}-\d\d-\d\dT/.test(text)
+  ? new Date(text).toLocaleString("en-IN", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }) : text;
+const day = (text) => new Date(text + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const some = (...parts) => parts.filter(Boolean).join("  /  ");
 
 function pick(words, props, onfile) {
@@ -152,14 +155,14 @@ const STATES = {
 };
 
 function item(t, i) {
-  const [words, cls] = STATES[i.state];
+  const [words, cls] = i.state === "TO_CHECK" && !i.file ? ["To fill", "near"] : STATES[i.state];
   const at = { key: t.key, item: i.id };
   const off = i.state === "NOT_NEEDED";
   return el("div", { class: "item" + (off ? " off" : "") },
     el("div", { class: cls }, words),
     el("div", { class: "name" }, i.title, i.onlyIf && el("small", {}, "Only if " + i.onlyIf), i.file && el("small", {}, i.file)),
     el("div", { class: "do" },
-      !off && i.kind === "FORM" && button(i.state === "READY" ? "Uncheck" : "I've checked it", () => call("checked", { ...at, on: i.state !== "READY" })),
+      !off && i.kind === "FORM" && i.file && button(i.state === "READY" ? "Uncheck" : "I've checked it", () => call("checked", { ...at, on: i.state !== "READY" })),
       !off && pick(i.file ? "Other file" : "Add file", { "aria-label": `File for ${i.title}` }, (f) => call("attach", f, { ...at, name: f.name })),
       i.own ? button("Remove", () => call("drop-own", { key: t.key, title: i.title }), "quiet", { "aria-label": `Remove ${i.title}` })
         : button(off ? "Needed" : "Not needed", () => call("needed", { ...at, on: off }), "quiet", { "aria-label": `${i.title}: ${off ? "needed" : "not needed"}` })));
@@ -183,7 +186,7 @@ function tender() {
   const t = state.tenders.find((x) => x.key === view.key);
   if (!t) return tenders();
   const back = button("‹ Tenders", () => go({ page: "tenders" }));
-  if (view.edit) return [back, el("h1", {}, "Put this tender right"), form(typed(t), "Save", async (v) => {
+  if (view.edit) return [back, el("h1", {}, "Correct the details"), form(typed(t), "Save", async (v) => {
     const before = new Set(state.tenders.map((x) => x.key));
     if (!await call("tender", { ...v, key: t.key })) return;
     view = { page: "tender", key: state.tenders.find((x) => !before.has(x.key))?.key ?? t.key };
@@ -194,9 +197,9 @@ function tender() {
     el("p", {}, some(t.issuer, t.place, t.value && rupees(t.value))),
     el("p", { class: t.daysLeft !== null && t.daysLeft <= 3 ? "near" : "" }, t.closes ? `Closes ${t.closesSaid}` : "No closing date yet. Look it up first."),
     el("p", { class: "soft" }, some(t.reference, "From " + t.seenIn)),
-    t.changes.map((c) => el("p", { class: "near" }, `${c.what} changed from ${c.before.replace("T", " ")} to ${c.after.replace("T", " ")}`)),
+    t.changes.map((c) => el("p", { class: "near" }, `${c.what} changed from ${when(c.before)} to ${when(c.after)}`)),
     el("p", { class: "soft" }, [...t.against, ...t.because, ...t.unknown].join(" ")),
-    el("div", { class: "row" }, button("Put details right", () => { view.edit = true; draw(); }),
+    el("div", { class: "row" }, button("Correct the details", () => { view.edit = true; draw(); }),
       button(t.hidden ? "Bring back" : "Put away", () => call("hide", { key: t.key, on: !t.hidden }))),
     docket(t),
   ];
@@ -220,11 +223,11 @@ function company() {
       el("div", { class: "row wide" }, el("button", { class: "act" }, "Save"))),
     el("h2", {}, "Papers"),
     state.papers.map((p) => el("div", { class: "item" },
-      el("div", { class: p.over ? "near" : "soft" }, p.over ? "Expired" : p.validUntil ? "Until " + p.validUntil : "No expiry"),
+      el("div", { class: p.over ? "near" : "soft" }, p.over ? "Expired" : p.validUntil ? "Until " + day(p.validUntil) : "No expiry"),
       el("div", { class: "name" }, p.title, el("small", {}, p.file)),
       el("div", { class: "do" }, button("Remove", () => call("drop-paper", { file: p.file }), "quiet", { "aria-label": `Remove ${p.title}` })))),
-    el("form", {}, field("Kind of paper", kind), field("Expires, if it does", until),
-      el("div", { class: "row wide" }, pick("Choose the file", {}, (f) => call("paper", f, { name: f.name, kind: kind.value, title: kind.selectedOptions[0].textContent, until: until.value })))),
+    el("form", { class: "under" }, field("Kind of paper", kind), field("Expires, if it does", until),
+      el("div", { class: "row wide" }, pick("Add this paper's file", {}, (f) => call("paper", f, { name: f.name, kind: kind.value, title: kind.selectedOptions[0].textContent, until: until.value })))),
   ];
 }
 
@@ -248,11 +251,22 @@ function rule() {
 
 const PAGES = { tenders: ["Tenders", tenders], tender: [null, tender], rule: ["What you bid for", rule], company: ["Company", company] };
 
-function draw() {
+/** What was typed in the page's named boxes and not saved yet, so that adding a file doesn't lose it. */
+function unsaved() {
+  const typed = {};
+  for (const box of document.querySelectorAll("main form [name]")) {
+    const before = box.tagName === "SELECT" ? [...box.options].find((o) => o.defaultSelected)?.value ?? "" : box.defaultValue;
+    if (box.value !== before) typed[box.name] = box.value;
+  }
+  return typed;
+}
+
+function draw(typed = {}) {
   if (!state) return;
   document.getElementById("nav").replaceChildren(...Object.entries(PAGES).filter(([, [words]]) => words).map(([page, [words]]) =>
     button(words, () => go({ page }), "", { "aria-current": page === view.page || (page === "tenders" && view.page === "tender") ? "page" : null })));
   document.getElementById("main").replaceChildren(...PAGES[view.page][1]().flat(9).filter(Boolean));
+  if (view.page === "company") for (const [name, value] of Object.entries(typed)) document.querySelector(`main form [name="${name}"]`).value = value;
 }
 
 call("state");

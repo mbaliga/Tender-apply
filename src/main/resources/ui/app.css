@@ -24,7 +24,7 @@ p { margin: .25rem 0; max-width: 38rem; }
 .near { color: var(--near); }
 .good { color: var(--good); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .file:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
+button:focus-visible, textarea:focus-visible, .file:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
 .act { padding: .55rem 1.1rem; min-height: 2.75rem; border-radius: 99px; background: var(--ink); color: var(--ground); font-weight: 600; }
 .quiet, .file { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .1rem; text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: .3em; cursor: pointer; }
 .quiet:hover, .file:hover { text-decoration-color: currentColor; }
@@ -48,9 +48,11 @@ form { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)
 form .wide { grid-column: 1 / -1; }
 label.field { display: block; color: var(--soft); font-size: .92rem; }
 input:not([type=file]), select, textarea { display: block; width: 100%; font: inherit; font-size: 1.05rem; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--soft); padding: .45rem 0; min-height: 2.75rem; border-radius: 0; }
+input:focus-visible, select:focus-visible { outline: none; border-color: var(--ink); box-shadow: 0 2px 0 var(--ink); }
+.under { margin-top: 2.5rem; }
 select { background: var(--ground); }
 textarea { min-height: 9rem; resize: vertical; border: 1px solid var(--hair); padding: .75rem; }
-#say { position: fixed; left: 50%; bottom: 1.5rem; translate: -50% 0; margin: 0; padding: .8rem 1.3rem; border-radius: 1rem; background: var(--ink); color: var(--ground); max-width: min(38rem, calc(100vw - 2rem)); overflow-wrap: anywhere; }
+#say { position: fixed; left: 50%; bottom: 1.5rem; translate: -50% 0; margin: 0; padding: .8rem 1.3rem; border-radius: 1rem; background: var(--ink); color: var(--ground); width: max-content; max-width: min(38rem, calc(100vw - 2rem)); overflow-wrap: anywhere; }
 #say:empty { display: none; }
 
 @media (max-width: 40rem) {

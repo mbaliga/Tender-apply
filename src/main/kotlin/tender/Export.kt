@@ -45,7 +45,7 @@ class Export(private val desk: Desk) {
             appendLine(if (status.readyForTheBidder) "Everything but your own part is here." else "This docket isn't complete.")
             section("Missing", titles(State.MISSING))
             section("Runs out before the tender closes", titles(State.EXPIRES_TOO_SOON))
-            section("Not checked yet", titles(State.TO_CHECK))
+            section("Not filled or not checked yet", titles(State.TO_CHECK))
             section(
                 "Yours to fill, sign or price",
                 status.forTheBidder.map { it.item.title + (it.item.onlyIf?.let { c -> " (only if $c)" } ?: "") + if (it.item.id in files) ", file added" else "" },
