@@ -4,5 +4,8 @@ build/
 *.iml
 .idea/
 .DS_Store
-# Never commit a client's papers, tenders or records.
+# Never commit a client's papers, tenders or records. This repo is public.
 /data/
+/Tender Docket/
+*.eml
+*.pdf

@@ -21,6 +21,10 @@ The labels it looks for are common wordings. They haven't been checked against a
 
 - `Intake.kt` reads what comes in. `Desk.kt` is everything a person can do. `Export.kt` writes the docket folder.
 - `Records.kt` and `Store.kt` keep the records. `Server.kt` serves the screens in `src/main/resources/ui`.
-- The shared modules come from the `shared-libraries` submodule: `form-core`, `reading-core` and `docket-core`.
+- The shared modules come from the `shared-libraries` submodule: `form-core`, `reading-core` and `docket-core`. It is
+  pinned to the branch of a draft there (Shared-Libraries-asoc #35) until that is merged.
 
-Never commit a client's papers, tenders or records.
+## This repo is public
+
+Never commit a client's papers, tenders, alerts or records, or anything that names a client. Every company, tender and
+number in the tests is made up. No licence has been chosen yet.

@@ -10,7 +10,7 @@ dependencyResolutionManagement {
     versionCatalogs { create("libs") { from(files("shared-libraries/gradle/libs.versions.toml")) } }
 }
 
-rootProject.name = "tender-docket"
+rootProject.name = "tender-apply"
 
 // The plain-Kotlin modules only, taken from the submodule as they are. Including the whole shared
 // build would bring the Android plugin with it, which this app has no use for.
