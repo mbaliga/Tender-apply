@@ -1,11 +1,11 @@
-.gradle/
-.kotlin/
-build/
-*.iml
-.idea/
+node_modules/
+dist/
+target/
+shell/src-tauri/gen/
 .DS_Store
 # Never commit a client's papers, tenders or records. This repo is public.
 /data/
-/Tender Docket/
 *.eml
 *.pdf
+*.docx
+Tender Docket*

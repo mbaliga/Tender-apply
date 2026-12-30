@@ -1,0 +1,7 @@
+{
+  "name": "tender-docket-shell",
+  "private": true,
+  "description": "The thin shell around the app: a window, requests to providers that refuse browsers, and real folders.",
+  "scripts": { "tauri": "tauri" },
+  "devDependencies": { "@tauri-apps/cli": "2.13.1" }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "tender-apply",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Finds tenders through a bidder's own provider, runs each bid as a process, and prepares its docket.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs --serve",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@anthropic-ai/bedrock-sdk": "1.4.2",
+    "@anthropic-ai/foundry-sdk": "1.2.3",
+    "@anthropic-ai/sdk": "1.25.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/hin": "1.0.0",
+    "@tesseract.js-data/tel": "1.0.0",
+    "fflate": "0.8.4",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "postal-mime": "4.3.1",
+    "tesseract.js": "7.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
