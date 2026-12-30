@@ -23,6 +23,7 @@ try {
   if (online) {
     await press('Connections');
     await run("[...document.querySelectorAll('.source')].find((s) => s.textContent.includes('World Bank')).querySelector('.do button').click()");
+    await run("document.querySelector('.source form .act').click()");
     let said = ''; for (let n = 0; n < 60 && !said.includes('World Bank:'); n++) { await wait(1000); said = await run("return document.getElementById('say').textContent"); }
     console.log(said); assert.match(said, /World Bank: \d+ read/);
   } else console.log('A request, as the shell answers it here:', await run("const r = await __TAURI__.http.fetch('https://registry.npmjs.org/'); return r.status"));

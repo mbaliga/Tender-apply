@@ -35,7 +35,7 @@ The process is a definition that the [loop engine](https://github.com/mbaliga/Sh
 | | Browser, or installed from it | Installed app (the shell) |
 |---|---|---|
 | Everything above, offline once opened | Yes | Yes |
-| Providers that refuse web pages | No | Yes |
+| TendersAPI, TenderPulse and World Bank tenders | No. On 30 December 2026 none of them let a web page ask | Yes |
 | Docket saved as | A folder in Chrome and Edge on a computer, a zip elsewhere | A folder on a computer, a zip on Android |
 | AI | Claude, with an Anthropic key | Also Claude through Amazon Bedrock or Microsoft Foundry |
 | iPhone and iPad | Yes | Not built. It needs an Apple developer account |
@@ -48,7 +48,7 @@ AI is off until somebody adds a key and switches it on. It has a monthly limit i
 
 ## What hasn't been tried
 
-- A real key with any paid provider. TendersAPI, TenderPulse and TendersOnTime are written from their own documents.
+- A real key with any paid provider. TendersAPI and TendersOnTime are written from their own documents. TenderPulse was tried with the samples it gives without a key. World Bank tenders were tried for real.
 - A real tender's form file, a real portal alert, or a real company's papers. The wordings come from public tenders.
 - A real AI answer. The tests use made-up ones.
 - A phone in the hand. The tests use browser engines at phone size.

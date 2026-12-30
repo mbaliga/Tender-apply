@@ -13,7 +13,7 @@ const json = { Accept: 'application/json' };
 
 export const SOURCES = [
   {
-    id: 'tendersapi', name: 'TendersAPI', site: 'https://www.tendersapi.com/tenders-api/india',
+    id: 'tendersapi', shell: true, name: 'TendersAPI', site: 'https://www.tendersapi.com/tenders-api/india',
     about: 'Says it covers GeM, the central portal, railways and state portals. Has free credits to start with.',
     checked: 'Built from its published guide. Not tried with a real key yet.',
     asks: [{ id: 'key', label: 'API key', secret: true }, { id: 'words', label: 'Words to look for', hint: 'street lighting' }],
@@ -26,7 +26,7 @@ export const SOURCES = [
     read: (r) => ({ title: r.title, reference: r.tender_notice_no, issuer: r.purchaser_name, place: r.purchaser_address, category: r.notice_type, value: r.currency === 'INR' || !r.currency ? r.tender_value : null, closes: r.closing_date, link: r.notice_document }),
   },
   {
-    id: 'tenderpulse', name: 'TenderPulse', site: 'https://www.tenderpulse.co.in/api/docs',
+    id: 'tenderpulse', shell: true, name: 'TenderPulse', site: 'https://www.tenderpulse.co.in/api/docs',
     about: 'GeM bids only. Without a key it gives sample tenders.',
     checked: 'Built from its published guide. Not tried with a real key yet.',
     asks: [{ id: 'key', label: 'API key', secret: true, optional: true }, { id: 'words', label: 'Words to look for', hint: 'LED lights' }],
@@ -43,9 +43,9 @@ export const SOURCES = [
     rows: (a) => a.data, failed: (a) => (a.status === 'error' ? a.message || 'It refused the request.' : null),
   },
   {
-    id: 'worldbank', name: 'World Bank', site: 'https://projects.worldbank.org/en/projects-operations/procurement',
+    id: 'worldbank', shell: true, name: 'World Bank', site: 'https://projects.worldbank.org/en/projects-operations/procurement',
     about: 'Open tenders in India that the World Bank pays for. Free, and needs no key.',
-    checked: 'Works with live tenders.',
+    checked: 'Tried with live tenders on 30 December 2026.',
     asks: [{ id: 'words', label: 'Words to look for', hint: 'irrigation' }],
     ask: (set) => ({ url: 'https://search.worldbank.org/api/v2/procnotices?' + q({ format: 'json', rows: 100, project_ctry_name: 'India', qterm: set.words, srt: 'submission_date', order: 'desc' }), options: { headers: json } }),
     rows: (a) => a.procnotices, skip: (r) => /award/i.test(r.notice_type || ''),
