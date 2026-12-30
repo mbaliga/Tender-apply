@@ -3,5 +3,5 @@ import * as lib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import * as worker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { start } from './screens.js';
 globalThis.pdfjsWorker = worker;
-const tools = { pdfjs: { getDocument: (o) => lib.getDocument(o) }, loadPdf: async () => {}, fetch: (...a) => fetch(...a), inShell: false, scan: null };
+const tools = { pdfjs: { getDocument: (o) => lib.getDocument(o) }, loadPdf: async () => {}, fetch: (...a) => fetch(...a), inShell: false, scan: null, preview: true };
 start({ open: null, tools });

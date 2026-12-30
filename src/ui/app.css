@@ -7,6 +7,9 @@
   --press: light-dark(#e9eae3, #1c201d);
   --lit: light-dark(#dfe8c8, #2c3a22);
 }
+/* A page that shows the app inside itself can say which of the two it wants. */
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }

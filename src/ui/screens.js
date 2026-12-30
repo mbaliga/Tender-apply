@@ -6,7 +6,7 @@ import { REASONS } from '../learn.js';
 import { SOURCES } from '../sources.js';
 import { MODELS, PROVIDERS, spentThisMonth } from '../ai.js';
 import { labelKey } from '../forms.js';
-import { saying, longTime } from '../desk.js';
+import { saying, longTime, Refused } from '../desk.js';
 import { practiceDesk, practiceForm } from '../practice.js';
 import { canPickFolder, saveFolder, saveFile, inShell } from '../shell.js';
 import { mark } from './marks.js';
@@ -215,6 +215,7 @@ function item(t, { item: i, state: s, paper }) {
 /** A paper added from a docket is kept for every later one too. */
 async function paperFor(i, name, b) { view.paper = { kind: i.paper, title: i.title, name, bytes: b }; draw(); document.getElementById('until')?.focus(); }
 async function openFile(name) {
+  if (tools.preview) return say(PREVIEW.files);
   const bytes = await desk.store.file(name);
   if (!bytes) return say('That file is gone.');
   const type = name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : /\.(png|jpe?g|webp)$/i.test(name) ? `image/${name.split('.').at(-1).toLowerCase().replace('jpg', 'jpeg')}` : null;
@@ -235,7 +236,9 @@ function preparing(t) {
     tried && !tried.passed && n > 0 && el('p', {}, `Checked, and not ready yet: ${tried.missing.slice(0, 4).join(', ')}${tried.missing.length > 4 ? ` and ${tried.missing.length - 4} more` : ''}.`),
     el('div', { class: 'row' }, button('Check the docket', () => act(() => desk.answer(view.key, 'prepare', 'ready'), (b) => (b.waiting === 'prepare' ? 'Not ready yet' : 'Checked')), n ? 'act plain' : 'act'), saveDocket(t)), docket(t));
 }
+const PREVIEW = { files: 'Files open and save in the app itself, not in this preview.', keys: 'This preview takes no keys. Only the example provider answers here.' };
 const saveDocket = () => [button(canPickFolder ? 'Save the docket folder' : 'Save the docket', () => act(async () => {
+  if (tools.preview) return PREVIEW.files;
   if (canPickFolder) { const f = await desk.docketFolder(view.key); return (await saveFolder(f.name, f.files, f.covers)) ? `Saved ${f.name}` : 'Not saved'; }
   const z = await desk.docketZip(view.key); return (await saveFile(z.name, z.bytes, 'application/zip')) ? `Saved ${z.name}` : 'Not saved';
 }, (s) => s))];
@@ -335,7 +338,7 @@ function process() {
     el('div', { class: 'flow' }, flow(p, at)),
     el('h2', {}, 'Change it'), toggle('approver', 'A second person approves', 'Before a docket is handed over'), toggle('ai', 'Ask AI what the reading left open', state.keys.ai ? 'With your key and your monthly limit' : 'Needs your own key, under Connections'),
     el('p', { class: 'soft' }, 'Bids that have started keep the process they started with.'),
-    el('div', { class: 'row' }, button('Save it as BPMN', () => act(() => saveFile('Tender bid.bpmn', new TextEncoder().encode(desk.bpmn()), 'application/xml'), 'Saved'), 'act plain', {}), tip('BPMN is the usual file for business processes. Camunda, bpmn.io and Visio can open it.'))];
+    el('div', { class: 'row' }, button('Save it as BPMN', () => act(() => tools.preview ? Promise.reject(new Refused(PREVIEW.files)) : saveFile('Tender bid.bpmn', new TextEncoder().encode(desk.bpmn()), 'application/xml'), 'Saved'), 'act plain', {}), tip('BPMN is the usual file for business processes. Camunda, bpmn.io and Visio can open it.'))];
 }
 
 // Connections
@@ -346,14 +349,14 @@ function source(s) {
   const save = async (v) => { const set = {}, key = {}; for (const a of s.asks) (a.secret ? key : set)[a.id] = (v[a.id] ?? '').trim(); if (await act(() => desk.setSource(s.id, true, set, key))) { view.source = null; await act(() => desk.look(s.id), (o) => `${o[0].name}: ${o[0].say}`); } };
   return el('div', { class: 'source' }, el('div', { class: 'item' }, el('div', { class: 'stand' }, mark(mine?.on ? (mine.ok === false ? 'broken' : 'full') : 'empty', 18), mine?.on ? (mine.ok === false ? 'Needs a look' : 'On') : 'Off'),
     el('div', { class: 'name' }, el('span', { class: 'title' }, s.name), el('small', {}, s.about), mine?.said && el('small', { class: mine.ok === false ? 'strong' : '' }, `${ago(mine.tried)}: ${mine.said}`)),
-    el('div', { class: 'do' }, mine?.on && button('Look now', () => act(() => desk.look(s.id), (o) => `${o[0].name}: ${o[0].say}`)), (s.asks.length > 0 || !mine?.on) && button(mine?.on ? 'Change' : 'Connect', () => (s.asks.length ? (view.source = open ? null : s.id, draw()) : save({}))), mine && button(mine.on ? 'Turn off' : 'Forget it', () => act(() => (mine.on ? desk.setSource(s.id, false) : desk.forgetSource(s.id)), mine.on ? 'Off' : 'Its key is gone too')))),
+    el('div', { class: 'do' }, mine?.on && button('Look now', () => act(() => desk.look(s.id), (o) => `${o[0].name}: ${o[0].say}`)), (s.asks.length > 0 || !mine?.on) && button(mine?.on ? 'Change' : 'Connect', () => (tools.preview ? say(PREVIEW.keys) : s.asks.length ? (view.source = open ? null : s.id, draw()) : save({}))), mine && button(mine.on ? 'Turn off' : 'Forget it', () => act(() => (mine.on ? desk.setSource(s.id, false) : desk.forgetSource(s.id)), mine.on ? 'Off' : 'Its key is gone too')))),
   open && form([inputs, el('p', { class: 'soft wide' }, s.checked, s.site && [' ', el('a', { href: s.site, target: '_blank', rel: 'noopener noreferrer' }, 'Their page')])], mine?.on ? 'Save and look' : 'Connect and look', save, button('Cancel', () => { view.source = null; draw(); })));
 }
 function aiPart() {
   const ai = desk.records.ai, on = desk.records.process.ai, provider = PROVIDERS.find((p) => p.id === (view.provider ?? ai.provider));
   return el('section', {}, el('h2', {}, 'AI', el('small', {}, 'Optional'), tip('The app reads tenders by itself. AI is asked only what that reading left open, sees only the pages that could answer, and every answer has to quote its page. The key and the bill are yours.')),
     el('div', { class: 'item' }, el('div', { class: 'stand' }, mark(on && state.keys.ai ? 'full' : on ? 'broken' : 'empty', 18), on ? (state.keys.ai ? 'On' : 'Needs a key') : 'Off'), el('div', { class: 'name' }, PROVIDERS.find((p) => p.id === ai.provider).name, el('small', {}, `About $${(spentThisMonth(ai, desk.today) / 100).toFixed(2)} of $${ai.limit || 0} this month`)),
-      el('div', { class: 'do' }, button('Set up', () => { view.ai = !view.ai; draw(); }), on && button('Turn off', () => act(() => desk.setProcess('ai', false))), state.keys.ai && button('Forget the key', () => act(() => desk.forgetAi(), 'The key is gone'))))
+      el('div', { class: 'do' }, button('Set up', () => { if (tools.preview) return say(PREVIEW.keys); view.ai = !view.ai; draw(); }), on && button('Turn off', () => act(() => desk.setProcess('ai', false))), state.keys.ai && button('Forget the key', () => act(() => desk.forgetAi(), 'The key is gone'))))
     , view.ai && form([
       field('Who runs it', el('select', { onchange: (e) => { view.provider = e.target.value; draw(); } }, PROVIDERS.map((p) => el('option', { value: p.id, selected: p.id === provider.id }, p.name))), 'wide'),
       provider.asks.map((a) => field(a.label, el('input', { name: a.id, type: a.secret ? 'password' : 'text', autocomplete: 'off', value: a.secret ? '' : ai[a.id] ?? '', placeholder: a.secret && state.keys.ai ? 'Saved. Type to replace it' : a.hint ?? '' }))),
