@@ -192,7 +192,7 @@ const last = (t, step) => t.bid.steps.findLast((s) => s.step === step)?.output;
 function deciding(t) {
   const a = last(t, 'assess'), ai = last(t, 'ai');
   return el('section', { class: 'now' }, el('h2', {}, LEAN[a.lean]), el('ul', { class: 'lines' }, lines(a.lines)),
-    ai?.note && el('p', { class: 'soft' }, ai.note), ai && !ai.note && el('p', { class: 'soft' }, `AI answered ${ai.facts} of the open questions, for about ${(ai.cents / 100).toFixed(2)} dollars.${ai.dropped ? ` ${many(ai.dropped, 'answer')} had no true quote and ${ai.dropped === 1 ? 'was' : 'were'} dropped.` : ''}`),
+    ai?.note && el('p', { class: 'soft' }, ai.note), ai && !ai.note && el('p', { class: 'soft' }, `AI answered ${ai.facts} of the open questions, for ${ai.cents < 1 ? 'under a cent' : `about $${(ai.cents / 100).toFixed(2)}`}.${ai.dropped ? ` ${many(ai.dropped, 'answer')} had no true quote and ${ai.dropped === 1 ? 'was' : 'were'} dropped.` : ''}`),
     view.passing ? el('div', {}, el('h2', {}, 'Why not?', el('small', {}, 'The app learns from the reason')), el('div', { class: 'chips' }, Object.entries(REASONS).map(([id, words]) => button(words, () => { view.passing = false; act(() => desk.answer(view.key, 'decide', 'pass', { reason: id }), 'Passed'); }, 'chip')), button('Cancel', () => { view.passing = false; draw(); })))
       : el('div', { class: 'row' }, button('Bid for it', () => act(() => desk.answer(view.key, 'decide', 'bid')), 'act'), button('Pass', () => { view.passing = true; draw(); }, 'act plain')));
 }
