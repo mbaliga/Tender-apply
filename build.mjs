@@ -40,7 +40,7 @@ writeFileSync('dist/sw.js', readFileSync('src/sw.js', 'utf8').replace('__STAMP__
 
 if (process.argv.includes('--single')) {
   const out = await build({ ...common, entryPoints: ['src/ui/practice-only.js'], write: false, format: 'iife', legalComments: 'none', define: { ...common.define, 'import.meta.url': '""' } });
-  const js = out.outputFiles[0].text.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--');
+  const js = out.outputFiles[0].text.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--').replaceAll('\uFFFD', '\\uFFFD');
   const css = readFileSync('dist/app.css', 'utf8');
   writeFileSync('dist/practice.html', `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Tender Docket, practice</title>\n<meta name="claude:search" content="Tender Docket in practice: a working app that finds tenders, runs each bid as a process, fills its forms and learns from results. Every tender and company in it is made up. Quiet pages with large day counts and small cell marks.">\n<style>${css}</style>\n</head>\n<body>\n<header><nav id="nav" aria-label="Main"></nav></header>\n<main id="main" tabindex="-1"></main>\n<p id="say" role="status" aria-live="polite"></p>\n<script>${js}</script>\n</body>\n</html>\n`);
 }
