@@ -42,6 +42,7 @@ jobs:
           ask 'TendersAPI' -X OPTIONS -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type' https://api.tendersapi.com/v1/tenders
 
   browsers:
+    name: ${{ matrix.browser }}
     needs: app
     timeout-minutes: 15
     strategy:
@@ -58,6 +59,7 @@ jobs:
       - run: node test/browsers.mjs ${{ matrix.browser }}
 
   shell:
+    name: ${{ matrix.name }} app
     needs: app
     timeout-minutes: 45
     strategy:
@@ -98,6 +100,7 @@ jobs:
           retention-days: 30
 
   android:
+    name: Android app
     needs: app
     runs-on: ubuntu-latest
     timeout-minutes: 45
