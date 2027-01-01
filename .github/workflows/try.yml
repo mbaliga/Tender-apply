@@ -1,0 +1,25 @@
+name: Try
+on: { push: { branches: [claude/try-data] } }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: data
+        run: |
+          A=https://datacatalogapi.worldbank.org/dexapps/fone/api
+          curl -sS -m 60 -H 'Origin: https://example.com' -D - "$A/apiservice?datasetId=DS00979&resourceId=RS00909&type=json&top=2" | cut -c1-1800; echo
+          curl -sS -m 60 "$A/view?viewId=DS00979&top=2&type=json" | cut -c1-900; echo
+          curl -sS -m 60 "$A/metadata?assetId=DS00979" | cut -c1-3500; echo
+          curl -sSL -m 60 https://financesone.worldbank.org/procurement-notice/DS00979 | grep -oE 'https://financesonefiles[^"\\ ]+' | sort -u | head
+      - name: forms
+        run: |
+          curl -sSL -m 90 -o works.docx https://thedocs.worldbank.org/en/doc/e9fa24f7369ed1bb71bd5deb4d5fc2cd-0290012025/original/SPD-RFB-Works-SEASH-Feb-2025.docx
+          curl -sSL -m 90 -o small.docx https://thedocs.worldbank.org/en/doc/ce20d7a5623646d654f2a1c2fc2fb749-0290012025/original/SPD-RFB-Small-Works-without-SEASH-disqualification-2Envelope-Sep-2025.docx
+          ls -la *.docx; node test/form-try.mjs small.docx works.docx
