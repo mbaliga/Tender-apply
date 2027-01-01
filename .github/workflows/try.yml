@@ -14,10 +14,9 @@ jobs:
       - name: data
         run: |
           A=https://datacatalogapi.worldbank.org/dexapps/fone/api
-          curl -sS -m 60 -H 'Origin: https://example.com' -D - "$A/apiservice?datasetId=DS00979&resourceId=RS00909&type=json&top=2" | cut -c1-1800; echo
-          curl -sS -m 60 "$A/view?viewId=DS00979&top=2&type=json" | cut -c1-900; echo
-          curl -sS -m 60 "$A/metadata?assetId=DS00979" | cut -c1-3500; echo
-          curl -sSL -m 60 https://financesone.worldbank.org/procurement-notice/DS00979 | grep -oE 'https://financesonefiles[^"\\ ]+' | sort -u | head
+          for u in "apiservice?datasetId=DS00979&resourceId=RS00909&type=json&top=2&skip=0" "apiservice?datasetId=DS00979&resourceId=RS00909&type=json" "view?viewId=DS00979&type=json&top=2&skip=0"; do echo "## $u"; curl -sS -m 60 -o o.json -w '%{http_code} %{size_download} %{content_type}\n' "$A/$u"; head -c 1500 o.json; echo; done
+          curl -sS -m 60 "$A/metadata?assetId=DS00979" | tail -c +3000 | head -c 9000; echo
+          curl -sSL -m 60 https://financesone.worldbank.org/procurement-notice/DS00979 | grep -oiE '(https?:)?[/a-z0-9.\-]*(f-one|financesonefiles)[^"\\ <]+' | sort -u | head
       - name: forms
         run: |
           curl -sSL -m 90 -o works.docx https://thedocs.worldbank.org/en/doc/e9fa24f7369ed1bb71bd5deb4d5fc2cd-0290012025/original/SPD-RFB-Works-SEASH-Feb-2025.docx
