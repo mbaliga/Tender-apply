@@ -1,30 +1,138 @@
 name: CI
-
 on:
-  push:
-    branches: [main]
+  push: { branches: [main] }
   pull_request:
-
-permissions:
-  contents: read
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 
 jobs:
-  test:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build -- --single
+      - uses: actions/upload-artifact@v4
+        with: { name: Browser version, path: dist, retention-days: 30 }
+
+  # Asks the sources that answer without a key. It never blocks: their sites can be down for reasons of their own.
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/tenders.mjs data/tenders.json
+      - if: always()
+        run: node test/live.mjs
+      # Two real bidding documents, the World Bank's own, filled with a made-up company.
+      - if: always()
+        run: |
+          curl -sSfL -m 90 -o works.docx https://thedocs.worldbank.org/en/doc/e9fa24f7369ed1bb71bd5deb4d5fc2cd-0290012025/original/SPD-RFB-Works-SEASH-Feb-2025.docx
+          curl -sSfL -m 90 -o small-works.docx https://thedocs.worldbank.org/en/doc/ce20d7a5623646d654f2a1c2fc2fb749-0290012025/original/SPD-RFB-Small-Works-without-SEASH-disqualification-2Envelope-Sep-2025.docx
+          node test/real-forms.mjs small-works.docx works.docx
+      # Whether each provider lets a web page ask it. If it doesn't, that source works in the installed app alone.
+      - if: always()
+        run: |
+          ask() { echo "== $1"; curl -sS -m 20 -o /dev/null -D - "${@:2}" -H 'Origin: https://example.com' | grep -iE '^(HTTP|access-control)' || true; }
+          ask 'The daily list' https://mbaliga.github.io/tender-apply/data/tenders.json
+          ask 'TenderPulse' -X OPTIONS -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization' https://www.tenderpulse.co.in/api/v1/tenders
+          ask 'TendersAPI' -X OPTIONS -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type' https://api.tendersapi.com/v1/tenders
+
+  browsers:
+    name: ${{ matrix.browser }}
+    needs: app
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ browser: chromium, os: ubuntu-latest }, { browser: firefox, os: ubuntu-latest }, { browser: webkit, os: macos-latest }] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm i --no-save playwright@1.66.1
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node test/browsers.mjs ${{ matrix.browser }}
+
+  shell:
+    name: ${{ matrix.name }} app
+    needs: app
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        # Windows too, because bidders are likely to run it there, and file names differ.
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - { os: windows-latest, name: Windows, bundles: nsis, out: "shell/src-tauri/target/release/bundle/nsis/*.exe" }
+          - { os: macos-latest, name: Mac, bundles: dmg, out: "shell/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg", args: "--target universal-apple-darwin" }
+          - { os: ubuntu-22.04, name: Linux, bundles: "deb,appimage", out: "shell/src-tauri/target/release/bundle/*/*.*" }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: Browser version, path: dist }
+      - if: matrix.name == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev patchelf
+      - if: matrix.name == 'Mac'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: shell/src-tauri }
+      - run: npm ci
+        working-directory: shell
+      - run: npx tauri build --bundles ${{ matrix.bundles }} ${{ matrix.args }}
+        working-directory: shell
+      - if: matrix.name == 'Linux'
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y webkit2gtk-driver xvfb && cargo install tauri-driver --locked
+          xvfb-run -a node shell/try.mjs "$PWD/shell/src-tauri/target/release/tender-docket" online
+      - uses: actions/upload-artifact@v4
         with:
-          submodules: true
-      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
-      - run: ./gradlew --no-daemon test installDist
-        shell: bash
+          name: ${{ matrix.name }} app
+          path: ${{ matrix.out }}
+          if-no-files-found: error
+          retention-days: 30
+
+  android:
+    name: Android app
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/download-artifact@v4
+        with: { name: Browser version, path: dist }
+      - run: rustup target add aarch64-linux-android armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: shell/src-tauri }
+      - run: npm ci
+        working-directory: shell
+      # The Android project is made fresh each time, so nothing generated is kept in the repo.
+      - name: Build the APK
+        working-directory: shell
+        run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
+          npx tauri android init --ci
+          cp -r src-tauri/icons/android/* src-tauri/gen/android/app/src/main/res/
+          npx tauri android build --debug --apk --target aarch64 --target armv7
+      - uses: actions/upload-artifact@v4
+        with: { name: Android app, path: "shell/src-tauri/gen/android/app/build/outputs/apk/**/*.apk", if-no-files-found: error, retention-days: 30 }

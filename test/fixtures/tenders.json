@@ -1,0 +1,4 @@
+{ "source": "Made up, for tests", "fetched": "2027-01-01T01:20:00.000Z", "tenders": [
+  { "id": "OP90000001", "title": "Repair of irrigation canals, example block", "project": "Example Irrigation Project", "place": "West Bengal", "type": "Invitation for Bids", "category": "Works", "sector": "Irrigation", "published": "2026-12-16", "closes": "2099-01-08", "link": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP90000001" },
+  { "id": "OP90000002", "title": "Supply of laboratory equipment", "project": "Example Health Project", "place": "Assam", "type": "Invitation for Bids", "category": "Goods", "sector": "Health", "published": "2026-12-20", "closes": "2099-02-02", "link": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP90000002" }
+] }

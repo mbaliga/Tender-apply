@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Scripts come from the app alone. Requests go out over https, because the client chooses their own provider. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https: ipc: http://ipc.localhost; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- A beta for invited testers, so search engines are asked to leave it out. -->
+<meta name="robots" content="noindex">
+<meta name="description" content="Finds tenders, runs each bid as a process, and prepares its docket.">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f6f6f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101211" media="(prefers-color-scheme: dark)">
+<title>Tender Docket</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><nav id="nav" aria-label="Main"></nav></header>
+<main id="main" tabindex="-1"></main>
+<p id="say" role="status" aria-live="polite"></p>
+<script type="module" src="app.js"></script>
+</body>
+</html>
