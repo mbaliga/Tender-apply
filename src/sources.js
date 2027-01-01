@@ -141,6 +141,7 @@ export async function look(source, set, key, { since, today, fetcher, inShell, h
   try { response = await fetcher(request.url, { ...request.options, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(45000) }); } catch (e) {
     if (e?.name === 'TimeoutError') throw new SourceError(`${source.name} took too long to answer. Try again in a while.`);
     // A browser gives no reason when a provider doesn't allow it. The installed app asks from outside the browser.
+    if (source.daily) throw new SourceError("The daily list can't be reached. You may be offline. The tenders you have stay here.");
     throw new SourceError(inShell ? `${source.name} can't be reached. Check the internet connection.` : `${source.name} can't be reached from a browser. You may be offline, or it may only answer the desktop or Android app.`);
   }
   if (response.status === 401 || response.status === 403) throw new SourceError(`${source.name} didn't accept the key.`);

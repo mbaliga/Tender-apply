@@ -79,3 +79,22 @@ test('a PDF is filled in its fields, or on its dotted lines, and says what it co
   assert.deepEqual((await flat.fill({ b1: 'రామయ్య' })).left, ["Name of the firm: this PDF's letters can't show the answer."]);
   await assert.rejects(openForm('old.doc', bytes('x'), tools), /save it as \.docx/);
 });
+
+test('a bid document from GeM is read, in its own wording', async () => {
+  const file = await pdf([
+    'Bid Number: GEM/2026/B/0000001', 'Dated: 20-12-2026', 'Bid End Date/Time     15-01-2027 15:00:00', 'Bid Opening Date/Time     15-01-2027 15:30:00', 'Ministry/State Name     Ministry Of Examples', 'Organisation Name     Example Railway', 'Item Category     Annual Maintenance of Street Lights (Q3)',
+    'Minimum Average Annual Turnover of the bidder (For 3 Years)     15 Lakh (s)', 'Years of Past Experience Required for same/similar service     3 Year (s)', 'Estimated Bid Value     2250000', 'EMD Amount     45000',
+  ]);
+  const read = await readFile('GeM-Bidding.pdf', file, tools), [n] = noticesIn('GeM-Bidding.pdf', read);
+  assert.deepEqual([n.title, n.reference, n.issuer, n.value, n.closes, n.opens], ['Annual Maintenance of Street Lights (Q3)', 'GEM/2026/B/0000001', 'Example Railway', '2250000', '2027-01-15T15:00', '2027-01-15T15:30']);
+  const { readAsks } = await import('../src/asks.js');
+  assert.deepEqual(Object.fromEntries(readAsks(read.pages).facts.map((f) => [f.id, f.value])), { turnover: '1500000', years: '3', emd: '45000' });
+});
+
+test('a question in a box of its own is answered under it, and nobody else gets the address', async () => {
+  const form = await openForm('spd.docx', docx(p('Form ELI - 1.1: Bidder Information Form'), row("Bidder's name"), row("Bidder's legal address [in country of registration]:"), row('Name of Employer', null), row('Address:', null)), tools);
+  const plan = planFor(form, records);
+  assert.deepEqual(plan.map((b) => [b.label, b.value, b.under]), [["Bidder's name", company.name, 'Form ELI - 1.1: Bidder Information Form'], ["Bidder's legal address [in country of registration]:", company.address, 'Form ELI - 1.1: Bidder Information Form'], ['Name of Employer', '', 'Form ELI - 1.1: Bidder Information Form'], ['Address:', '', 'Form ELI - 1.1: Bidder Information Form']]);
+  const { bytes: out } = await form.fill(Object.fromEntries(plan.map((b) => [b.id, b.value])));
+  assert.match(await docxText(out), /Bidder's name Example Works & Sons/);
+});

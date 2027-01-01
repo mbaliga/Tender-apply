@@ -2,7 +2,7 @@
 // link. A scan is read on the device too, by Tesseract. The host passes in the PDF library and the scan reader.
 import PostalMime from 'postal-mime';
 import { unzipSync, strFromU8 } from 'fflate';
-import { lines, lineText, byLabel, readNotices, LABELS } from '../shared-libraries/web/docket-kit/index.js';
+import { lines, lineText, byLabel, readNotices, LABELS, notice, money, moment } from '../shared-libraries/web/docket-kit/index.js';
 
 export class Unreadable extends Error {}
 
@@ -63,6 +63,19 @@ export function docxText(bytes) {
     .split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
 }
 
+/**
+ * A bid document from GeM. It prints each label in Hindi and English with the value beside it and no colon between, so the
+ * usual reading misses it. Written from the wordings of a public GeM bid.
+ */
+function gemBid(name, read) {
+  const text = read.pages.slice(0, 3).map((p) => p.text).join('\n'), id = /Bid Number\b[^\n]{0,40}?(GEM\/\d{4}\/[A-Z]{1,3}\/\d+)/i.exec(text)?.[1];
+  if (!id) return null;
+  const line = (label) => new RegExp(`${label}[ \\t:]*([^\\n]+)`, 'i').exec(text)?.[1].trim() || null;
+  const time = (label) => { const m = new RegExp(`${label}\\D{0,40}(\\d\\d-\\d\\d-\\d{4})[ \\t]+(\\d\\d:\\d\\d)`, 'i').exec(text); return m ? moment(`${m[1]} ${m[2]}`) : null; };
+  const item = line('Item Category'), issuer = [line('Organisation Name'), line('Department Name'), line('Ministry\\/State Name')].find(Boolean);
+  return notice({ title: item?.slice(0, 300) ?? `GeM bid ${id}`, reference: id, issuer, category: 'GeM bid', value: money(/Estimated Bid Value\D{0,20}([\d,]+(?:\.\d+)?)/i.exec(text)?.[1] ?? ''), closes: time('Bid End Date\\/Time'), opens: time('Bid Opening Date\\/Time'), seenIn: name });
+}
+
 /** Every page of words in a file: `{ pages: [{ page, text, lines? }], scanned }`. */
 export async function readFile(name, bytes, tools) {
   switch (kindOf(name, bytes)) {
@@ -94,6 +107,8 @@ const FRONT = 5;
 
 /** The tenders in a file that was read. */
 export function noticesIn(name, read) {
+  const gem = read.mail ? null : gemBid(name, read);
+  if (gem) return [gem];
   if (read.mail) {
     const from = read.subject ? `e-mail “${read.subject}”` : name;
     const plain = readNotices(read.pages[0].text, from);

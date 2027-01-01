@@ -8,6 +8,10 @@ const re = (s) => new RegExp(s, 'giu');
 
 // Each gives the first place that says it. `amount` groups are read as rupees.
 const FIND = [
+  // GeM's bid documents give these in a table, without the word rupees.
+  { id: 'turnover', title: 'Yearly turnover', re: re(String.raw`\bminimum average annual turnover of the bidder\b(?: ?\([^)]*\))?[ :]*(\d[\d,]*(?:\.\d+)?) ?(lakhs?|crores?)`), amount: true },
+  { id: 'years', title: 'Years of experience', re: re(String.raw`\byears of past experience required for (?:the )?same ?\/ ?similar service[ :]*(\d{1,2})\b`), count: true },
+  { id: 'emd', title: 'Bid security (EMD)', re: re(String.raw`\bEMD amount[ :]*(\d[\d,]*)()`), amount: true },
   { id: 'emd', title: 'Bid security (EMD)', re: re(String.raw`\b(?:EMD|earnest money(?: deposit)?|bid security)\b[^₹]{0,120}?${RS}${SUM}`), amount: true },
   { id: 'fee', title: 'Tender fee', re: re(String.raw`\b(?:tender|bid document|document|processing)\s+(?:fee|cost)\b[^₹]{0,80}?${RS}${SUM}`), amount: true },
   { id: 'turnover', title: 'Yearly turnover', re: re(String.raw`\bturn-?\s?over\b[^₹]{0,200}?${RS}${SUM}`), amount: true },

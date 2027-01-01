@@ -88,6 +88,11 @@ function docxForm(bytes) {
     const label = row.cells.slice(0, row.cells.indexOf(empty[0])).map(said).findLast(letters);
     if (label) add(label, { cell: empty[0] });
   }
+  // Some forms, the World Bank's among them, put a question in a box of its own and leave room for the answer under it.
+  for (const row of rows) {
+    const [cell] = row.cells, label = row.cells.length === 1 ? said(cell) : '';
+    if (label && label.length < 90 && !label.match(BLANK) && KNOWN.has(labelKey(label)) && OURS.test(labelKey(label))) add(label, { cell, under: true });
+  }
   const order = (b) => (b.how.p ?? b.how.cell).start;
   blanks.sort((a, b) => order(a) - order(b));
   // A whole tender document holds many forms. Each blank is listed under the heading that stands before it.
@@ -105,7 +110,7 @@ function docxForm(bytes) {
         const answer = answers[b.id];
         if (!answer) continue;
         if (b.how.cell) {
-          const p = b.how.cell.paragraphs[0], run = `<w:r><w:t xml:space="preserve">${escape(answer)}</w:t></w:r>`;
+          const p = b.how.under ? b.how.cell.paragraphs.findLast((x) => !x.empty && letters(text(x))) : b.how.cell.paragraphs[0], run = `<w:r><w:t xml:space="preserve">${b.how.under ? ' ' : ''}${escape(answer)}</w:t></w:r>`;
           edits.push(p.empty ? { start: p.start, end: p.end, text: xml.slice(p.start, p.end).replace(/\s*\/>$/, '>') + run + '</w:p>' } : { start: p.close, end: p.close, text: run });
         } else lines.set(b.how.p, [...(lines.get(b.how.p) || []), { ...b.how, answer }]);
       }
