@@ -11,6 +11,9 @@ const dmy = (iso) => iso.split('-').reverse().join('-');
 const daysAgo = (today, n) => new Date(Date.parse(today + 'T00:00Z') - n * 864e5).toISOString().slice(0, 10);
 const json = { Accept: 'application/json' };
 
+/** Where the live app stands. The installed app gets the daily list of open tenders from here too. */
+export const LIVE = 'https://mbaliga.github.io/tender-apply/';
+
 export const SOURCES = [
   {
     id: 'tendersapi', shell: true, name: 'TendersAPI', site: 'https://www.tendersapi.com/tenders-api/india',
@@ -43,18 +46,13 @@ export const SOURCES = [
     rows: (a) => a.data, failed: (a) => (a.status === 'error' ? a.message || 'It refused the request.' : null),
   },
   {
-    id: 'worldbank', shell: true, name: 'World Bank', site: 'https://projects.worldbank.org/en/projects-operations/procurement',
-    about: 'Open tenders in India that the World Bank pays for. Free, and needs no key.',
-    checked: 'Tried with live tenders on 30 December 2026.',
-    asks: [{ id: 'words', label: 'Words to look for', hint: 'irrigation' }],
-    ask: (set) => ({ url: 'https://search.worldbank.org/api/v2/procnotices?' + q({ format: 'json', rows: 100, project_ctry_name: 'India', qterm: set.words, srt: 'submission_date', order: 'desc' }), options: { headers: json } }),
-    rows: (a) => a.procnotices, skip: (r) => /award/i.test(r.notice_type || ''),
-    read: (r) => ({
-      title: r.bid_description || r.project_name, reference: r.bid_reference_no || r.id, issuer: r.contact_organization || r.project_name, place: 'India', category: r.notice_type,
-      // The day and the hour come apart. The day's own time is always midnight and means nothing.
-      closes: r.submission_deadline_date ? `${r.submission_deadline_date.slice(0, 10)} ${r.submission_deadline_time || ''}`.trim() : null,
-      link: r.id ? `https://projects.worldbank.org/en/projects-operations/procurement-detail/${r.id}` : null, text: r.notice_text,
-    }),
+    id: 'worldbank', name: 'World Bank', site: 'https://financesone.worldbank.org/procurement-notice/DS00979', daily: true,
+    about: 'Real open tenders in India that the World Bank pays for. Free, and needs no key.',
+    checked: 'From the World Bank\u2019s open dataset, Procurement Notice, under CC BY 4.0. Only open notices for India are kept, and places are read from their titles. The World Bank does not endorse this app.',
+    asks: [],
+    ask: (set, key, since, today, home) => ({ url: new URL('data/tenders.json', home).href, options: { headers: json } }),
+    rows: (a) => a.tenders, asOf: (a) => a.fetched,
+    read: (r) => ({ title: r.title, reference: r.id, issuer: r.project, place: r.place, category: [r.type, r.category, r.sector].filter(Boolean).join(', '), closes: r.closes, link: r.link }),
   },
   {
     id: 'practice', name: 'Example provider', site: null, practice: true, about: 'Made-up tenders, for practice only.', checked: 'Practice data.', asks: [],
@@ -136,10 +134,10 @@ export class SourceError extends Error {}
  * Looks for tenders. [fetcher] is the browser's fetch, or the shell's where a provider won't answer a browser. No message
  * ever holds the address or the key.
  */
-export async function look(source, set, key, { since, today, fetcher, inShell }) {
+export async function look(source, set, key, { since, today, fetcher, inShell, home = LIVE }) {
   for (const a of source.asks) if (!a.optional && a.id !== 'words' && a.id !== 'header' && !(a.secret ? key[a.id] : set[a.id])) throw new SourceError(`${source.name} needs your ${a.label.toLowerCase().replace(/^api/, 'API')}.`);
   let request, response;
-  try { request = source.ask(set, key, since || daysAgo(today, 7), today); } catch (e) { throw new SourceError(e.message); }
+  try { request = source.ask(set, key, since || daysAgo(today, 7), today, home); } catch (e) { throw new SourceError(e.message); }
   try { response = await fetcher(request.url, { ...request.options, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(45000) }); } catch (e) {
     if (e?.name === 'TimeoutError') throw new SourceError(`${source.name} took too long to answer. Try again in a while.`);
     // A browser gives no reason when a provider doesn't allow it. The installed app asks from outside the browser.
@@ -153,5 +151,5 @@ export async function look(source, set, key, { since, today, fetcher, inShell })
   const failed = source.failed?.(answer);
   // A provider's own message could repeat the key back.
   if (failed) throw new SourceError(`${source.name} says: ${Object.values(key).filter(Boolean).reduce((s, k) => s.replaceAll(k, '•••'), String(failed)).slice(0, 160)}`);
-  return { found: readAnswer(source, answer), sample: !!source.sample?.(answer) };
+  return { found: readAnswer(source, answer), sample: !!source.sample?.(answer), asOf: source.asOf?.(answer) ?? null };
 }

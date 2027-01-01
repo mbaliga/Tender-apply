@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { empty, readRecords, newDocket } from '../src/records.js';
 import { readAsks, gapsIn } from '../src/asks.js';
 import { planFor } from '../src/forms.js';
+import { openIn, isoDay } from '../scripts/tenders.mjs';
 import { assess } from '../src/assess.js';
 import * as bid from '../src/bid.js';
 import * as learn from '../src/learn.js';
@@ -114,8 +115,9 @@ test('each provider is asked in its own way, and its answer is read', async () =
   assert.deepEqual([JSON.parse(seen[0].options.body).from, JSON.parse(seen[0].options.body).keyword], ['28-12-2026', 'lighting']);
   const g = await ask('tenderpulse', {}, {}, { status: 'demo', results: [{ bid_no: 'GEM/2026/B/1', items_full: 'LED street light', department: 'Example Dept', end_date: '2027-01-05 15:00:00', delivery_city: 'Warangal' }] });
   assert.deepEqual([g.sample, g.found[0].notice.closes, g.found[0].notice.place], [true, '2027-01-05T15:00', 'Warangal']);
-  const w = await ask('worldbank', {}, {}, { total: '2', procnotices: [{ id: 'OP1', notice_type: 'Contract Award', bid_description: 'x' }, { id: 'OP2', notice_type: 'Invitation for Bids', bid_description: 'Minor irrigation works', submission_deadline_date: '2027-01-08T00:00:00Z', submission_deadline_time: '14:00', notice_text: '<p>One<br />two</p>' }] });
-  assert.deepEqual([w.found.length, w.found[0].notice.closes, w.found[0].text], [1, '2027-01-08T14:00', 'One . two .']);
+  const w = await ask('worldbank', {}, {}, { fetched: '2027-01-01T01:20:00Z', tenders: [{ id: 'OP2', title: 'Minor irrigation works', project: 'Example Irrigation Project', place: 'West Bengal', type: 'Invitation for Bids', closes: '2027-01-08', link: 'https://projects.worldbank.org/en/projects-operations/procurement-detail/OP2' }] });
+  assert.deepEqual([w.found.length, w.found[0].notice.closes, w.found[0].text], [1, '2027-01-08T00:00', null]);
+  assert.deepEqual([w.asOf, w.found[0].notice.issuer, seen.at(-1).url], ['2027-01-01T01:20:00Z', 'Example Irrigation Project', 'https://mbaliga.github.io/tender-apply/data/tenders.json']);
   const t = await ask('tendersontime', { user: 'u' }, { key: 'k' }, { status: 'success', data: [{ TOT_ID: '77', Short_Desc: 'Road signs', Purchaser_Name: 'Example PWD', Deadline: '05-02-2027', Est_Cost: '12.5 lakh' }] });
   assert.deepEqual([t.found[0].notice.title, t.found[0].notice.issuer, t.found[0].notice.closes, t.found[0].notice.value], ['Road signs', 'Example PWD', '2027-02-05T00:00', '1250000']);
   const o = await ask('other', { url: 'https://api.example.com/t?k={key}&d={since}' }, { key: 'a b' }, { payload: { items: [{ tenderTitle: 'Bridge', tenderRefNo: 'B1', link: 'javascript:alert(1)' }] } });
@@ -148,4 +150,22 @@ test("a real tender's own labels: the second person and a named year stay open",
   const plan = planFor({ blanks: labels.map((label, i) => ({ id: String(i), label, how: {} })) }, r);
   assert.deepEqual(plan.map((b) => (b.theirs ? 'theirs' : b.value)), ['Example Ltd', '', 'Director', 'a@example.com', '', '', '', 'Rs. 62,00,000', 'theirs']);
   assert.equal(plan[6].field, undefined);
+});
+
+test('the daily list keeps open notices for India and nothing else', () => {
+  const row = (o) => ({ bid_description: 'Canal repair in West Bengal', project_name: 'Example Project', country_name: 'India', deadline_date: '08-Jan-2027', publication_date: '16-Dec-2026', notice_type: 'Invitation for Bids', url: 'https://projects.worldbank.org/en/projects-operations/procurement-detail/OP1', ...o });
+  const out = openIn([row({}), row({}), row({ country_name: 'Kenya' }), row({ deadline_date: '31-Dec-2026' }), row({ notice_type: 'Contract Award' }), row({ url: 'javascript:1' }), row({ deadline_date: null })], '2027-01-01');
+  assert.deepEqual(out.map((t) => [t.id, t.place, t.closes, t.published]), [['OP1', 'West Bengal', '2027-01-08', '2026-12-16']]);
+  assert.equal(isoDay('soon'), null);
+});
+
+test("an address after somebody else's name stays open", () => {
+  const r = empty(); r.company = { name: 'Example Ltd', address: '14 Example Road', phone: '9876543210' };
+  const plan = (labels, under) => planFor({ blanks: labels.map((label, i) => ({ id: String(i), label, how: {}, under })) }, r).map((b) => b.value);
+  assert.deepEqual(plan(['Bidder’s Name', 'Address', 'Name of Employer', 'Address', 'Telephone', 'Address of the bidder']), ['Example Ltd', '14 Example Road', '', '', '', '14 Example Road']);
+});
+
+test('years asked of the staff are not asked of the company', () => {
+  const years = (text) => readAsks([{ page: 1, text }]).facts.find((f) => f.id === 'years')?.value ?? null;
+  assert.deepEqual([years('The site engineer needs 10 years of experience. The bidder must have 5 years of experience.'), years('The supervisor needs 10 years of experience.')], ['5', null]);
 });

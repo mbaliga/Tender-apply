@@ -1,6 +1,7 @@
 import { Store, browserStorage } from '../store.js';
 import { Desk } from '../desk.js';
 import { scanner } from '../scan.js';
+import { LIVE } from '../sources.js';
 import { inShell, fetcher } from '../shell.js';
 import { start } from './screens.js';
 
@@ -17,7 +18,8 @@ async function loadPdf() {
 }
 
 const languages = () => localStorage.getItem('scan languages') || 'eng';
-const tools = { pdfjs, loadPdf, fetch: fetcher, inShell, scan: null };
+// A build with the day's list beside it reads that one. Every other build asks the live app for it.
+const tools = { home: __DATA__ && !inShell ? document.baseURI : LIVE, pdfjs, loadPdf, fetch: fetcher, inShell, scan: null };
 let say = () => {};
 tools.scan = scanner(languages, (words) => say(words, true));
 

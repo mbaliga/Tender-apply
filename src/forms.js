@@ -8,6 +8,7 @@ import { pdfPages, kindOf, Unreadable } from './read.js';
 import { rupees } from './assess.js';
 
 const BLANK = /_{3,}|\.{5,}|…{2,}|(?:_ ){3,}_?|(?:\. ){4,}\.?/g;
+const HEAD = /^(?:form|annex(?:ure)?|appendix|schedule|section|letter of|part|proforma|format)\b/i;
 const letters = (s) => /\p{L}{2,}/u.test(s);
 
 /** A label as it is compared: no numbering, no brackets, no punctuation. */
@@ -89,6 +90,12 @@ function docxForm(bytes) {
   }
   const order = (b) => (b.how.p ?? b.how.cell).start;
   blanks.sort((a, b) => order(a) - order(b));
+  // A whole tender document holds many forms. Each blank is listed under the heading that stands before it.
+  const heads = paragraphs.filter((p) => !p.cell && !p.empty).flatMap((p) => {
+    const said = text(p).replace(/\s+/g, ' ').trim();
+    return said.length > 3 && said.length < 120 && !/\t\d+$/.test(text(p)) && !said.match(BLANK) && (HEAD.test(said) || /<w:pStyle w:val="[^"]*(?:head|title|ubtitle)[^"]*"/i.test(xml.slice(p.start, p.inner + 400))) ? [{ start: p.start, said }] : [];
+  });
+  for (const b of blanks) b.under = heads.findLast((h) => h.start < order(b))?.said ?? null;
   return {
     kind: 'docx', blanks,
     async fill(answers) {
@@ -193,14 +200,23 @@ export async function openForm(name, bytes, tools) {
 }
 
 const PERSON = ['contact', 'role', 'email', 'phone'];
+// "Address" by itself belongs to whoever the form named last. These labels name somebody, and these say it is the bidder.
+const WHOSE = ['address', 'pin', 'role', 'email', 'phone'];
+const NAMES_SOMEBODY = /\b(name|employer|client|customer|purchaser|owner|guarantor|beneficiary|engineer|members?|partners?|sub ?contractors?|adjudicator|referee|reference|bank)\b/;
+const OURS = /\b(bidders?|tenderers?|firms?|company|agency|registered|our|authori[sz]ed|signatory|contact person)\b/;
 /** Each blank with what the app would put in it: `[{ id, label, field, learned, theirs, value }]`. */
-export const planFor = (form, records) => { const used = new Set(); return form.blanks.map((b) => {
+export const planFor = (form, records) => { const used = new Set(); let ours = true, under = null; return form.blanks.map((b) => {
+  // A new form starts with nobody named. In a long document that isn't enough to go on.
+  if ((b.under ?? null) !== under) { under = b.under ?? null; used.clear(); ours = form.blanks.length <= 40; }
   const a = b.how.sign ? { theirs: true } : { ...about(b.label, records.learned.labels) };
   // A form may ask for a second person under the same labels. Their details are filled once, and the rest is left open.
   const again = PERSON.includes(a.field) && used.has(a.field);
   used.add(a.field);
+  const key = labelKey(b.label);
+  if (['name', 'contact'].includes(a.field)) ours = true;
+  else if (WHOSE.includes(a.field)) { if (!ours && !OURS.test(key)) delete a.field; } else if (!a.field && NAMES_SOMEBODY.test(key)) ours = false;
   // The company file holds an average, not the turnover of a named year.
   if (again || (a.field === 'turnover' && /\d{4}/.test(b.label))) delete a.field;
   const saved = a.field && records.company[a.field];
-  return { id: b.id, label: b.label, ...a, value: saved ? written(a.field, saved) : '' };
+  return { id: b.id, label: b.label, under: b.under ?? null, ...a, value: saved ? written(a.field, saved) : '' };
 }); };

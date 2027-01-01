@@ -1,5 +1,7 @@
 # Tender Docket
 
+**Beta:** https://mbaliga.github.io/tender-apply/
+
 Finds tenders for a small company, runs each bid as a process, and prepares its docket. It works in a browser and can be installed from one on Windows, Mac, Linux, Android and iPhone. A thin shell around the same app adds what a browser can't do.
 
 > This repository is public. No client's papers, tenders, alerts, keys or records belong in it. Every example here is made up.
@@ -35,7 +37,8 @@ The process is a definition that the [loop engine](https://github.com/mbaliga/Sh
 | | Browser, or installed from it | Installed app (the shell) |
 |---|---|---|
 | Everything above, offline once opened | Yes | Yes |
-| TendersAPI, TenderPulse and World Bank tenders | No. On 30 December 2026 none of them let a web page ask | Yes |
+| Real World Bank tenders for India, listed daily | Yes | Yes |
+| TendersAPI and TenderPulse, with the client's key | No. On 30 December 2026 neither let a web page ask | Yes |
 | Docket saved as | A folder in Chrome and Edge on a computer, a zip elsewhere | A folder on a computer, a zip on Android |
 | AI | Claude, with an Anthropic key | Also Claude through Amazon Bedrock or Microsoft Foundry |
 | iPhone and iPad | Yes | Not built. It needs an Apple developer account |
@@ -48,10 +51,16 @@ AI is off until somebody adds a key and switches it on. It has a monthly limit i
 
 ## What hasn't been tried
 
-- A real key with any paid provider. TendersAPI and TendersOnTime are written from their own documents. TenderPulse was tried with the samples it gives without a key. World Bank tenders were tried for real.
-- A real tender's form file, a real portal alert, or a real company's papers. The wordings come from public tenders.
+- A real key with any paid provider. TendersAPI and TendersOnTime are written from their own documents. TenderPulse was tried with the samples it gives without a key.
+- A real portal alert, a real company's papers, or a bid that was really submitted. Two of the World Bank's own bidding documents were opened and filled with a made-up company.
 - A real AI answer. The tests use made-up ones.
 - A phone in the hand. The tests use browser engines at phone size.
+
+## The live app and its tenders
+
+`.github/workflows/live.yml` builds the app, gets the day's open tenders and puts both on the `gh-pages` branch. GitHub runs its daily schedule only once that file is on `main`.
+
+The tenders come from the World Bank's open dataset [Procurement Notice](https://financesone.worldbank.org/procurement-notice/DS00979), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit: The World Bank: Procurement Notice: World Bank Group. `scripts/tenders.mjs` keeps the open notices for India and reads places from their titles. The World Bank does not endorse this app. GeM and the central portal publish no open list that we know of, so their tenders need a provider's key or an alert.
 
 ## Work on it
 

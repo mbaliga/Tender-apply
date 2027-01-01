@@ -2,19 +2,21 @@
 // service worker that keeps it working offline. `--serve` builds and serves it on this computer. `--single` also writes
 // dist/practice.html, one file that holds only practice, for showing it where nothing can be installed.
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { join, extname } from 'node:path';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+// The day's open tenders, where scripts/tenders.mjs has fetched them. They aren't part of the app's own files, because they change daily.
+const list = [process.env.TENDERS, 'data/tenders.json'].find((f) => f && existsSync(f));
 // The Bedrock library can also look for AWS sign-ins on a server. This app gives it a key, so those parts stay out.
 const leaveOut = { name: 'leave-out', setup(b) {
   b.onResolve({ filter: /^@aws-sdk\/credential-providers$|^@smithy\/eventstream-serde-node$/ }, (a) => ({ path: a.path, namespace: 'none' }));
   b.onLoad({ filter: /bedrock-sdk[\\/]core[\\/](aws-)?auth\.mjs$/ }, () => ({ contents: 'export const getAuthHeaders = () => { throw new Error("no AWS sign-in here"); };' }));
   b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'export const fromNodeProviderChain = () => { throw new Error("no AWS sign-in here"); }; export class EventStreamMarshaller { constructor() {} }' }));
 } };
-const common = { bundle: true, minify: true, format: 'esm', target: ['es2022', 'safari16.4'], legalComments: 'linked', define: { __VERSION__: JSON.stringify(pkg.version) }, plugins: [leaveOut], logLevel: 'warning' };
+const common = { bundle: true, minify: true, format: 'esm', target: ['es2022', 'safari16.4'], legalComments: 'linked', define: { __VERSION__: JSON.stringify(pkg.version), __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'local'), __DATA__: String(!!list) }, plugins: [leaveOut], logLevel: 'warning' };
 
 rmSync('dist', { recursive: true, force: true });
 cpSync('public', 'dist', { recursive: true });
@@ -38,6 +40,8 @@ const first = all.filter((p) => !p.startsWith('scan/') && !p.startsWith('pdf/') 
 const stamp = createHash('sha256').update(all.map((p) => createHash('sha256').update(readFileSync(join('dist', p))).digest('hex')).join()).digest('hex').slice(0, 12);
 writeFileSync('dist/sw.js', readFileSync('src/sw.js', 'utf8').replace('__STAMP__', stamp).replace('__FIRST__', JSON.stringify(first.filter((p) => p !== 'index.html'))));
 
+if (list) { mkdirSync('dist/data', { recursive: true }); cpSync(list, 'dist/data/tenders.json'); }
+
 if (process.argv.includes('--single')) {
   const out = await build({ ...common, entryPoints: ['src/ui/practice-only.js'], write: false, format: 'iife', legalComments: 'none', define: { ...common.define, 'import.meta.url': '""' } });
   const js = out.outputFiles[0].text.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--').replaceAll('\uFFFD', '\\uFFFD');
@@ -47,11 +51,11 @@ if (process.argv.includes('--single')) {
 console.log(`Built ${pkg.version} (${stamp}): ${all.length} files, ${(all.reduce((s, p) => s + statSync(join('dist', p)).size, 0) / 1e6).toFixed(1)} MB, ${(first.reduce((s, p) => s + statSync(join('dist', p)).size, 0) / 1e6).toFixed(1)} MB of it at the first visit`);
 
 if (process.argv.includes('--serve')) {
-  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm' };
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.json': 'application/json' };
   const port = Number(process.env.PORT || 8420);
   createServer((q, r) => {
     const path = decodeURIComponent(new URL(q.url, 'http://x').pathname), file = path === '/' ? 'index.html' : path.slice(1);
-    if (!all.includes(file) && !['index.html', 'sw.js', 'practice.html'].includes(file)) { r.writeHead(404).end(); return; }
+    if (!all.includes(file) && !['index.html', 'sw.js', 'practice.html', 'data/tenders.json'].includes(file)) { r.writeHead(404).end(); return; }
     r.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(readFileSync(join('dist', file)));
   }).listen(port, '127.0.0.1', () => console.log(`Open http://localhost:${port}`));
 }

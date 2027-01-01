@@ -102,6 +102,7 @@ input:not([type=file], [type=checkbox]), select, textarea { display: block; widt
 input:focus-visible, select:focus-visible { outline: none; border-color: var(--ink); box-shadow: 0 2px 0 var(--ink); }
 ::placeholder { color: color-mix(in srgb, var(--soft) 75%, transparent); }
 select { background: var(--ground); }
+label > textarea { margin-top: .4rem; }
 textarea { min-height: 9rem; resize: vertical; border: 1px solid var(--hair); padding: .75rem; }
 .blanks { margin-top: 1.5rem; }
 .blank { display: grid; grid-template-columns: 1fr 1.3fr 14rem; gap: 0 1.5rem; align-items: center; padding: .3rem 0; }
@@ -127,6 +128,13 @@ textarea { min-height: 9rem; resize: vertical; border: 1px solid var(--hair); pa
 .name small ~ .small { margin-left: 0; }
 
 details { margin-top: 3rem; }
+.group { margin-top: .5rem; }
+.group summary { min-height: 3rem; }
+.group summary small { font-weight: 400; color: var(--soft); margin-left: .8rem; white-space: nowrap; }
+.group .blanks { margin: 0 0 1.5rem; }
+textarea:focus-visible { outline-offset: 0; }
+pre { font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); max-width: 46rem; margin: .5rem 0 1rem; }
+footer { display: flex; gap: 0 1.2rem; align-items: center; margin-top: 5rem; font-size: .95rem; }
 summary { cursor: pointer; font-weight: 650; min-height: 2.75rem; display: flex; align-items: center; list-style: none; }
 summary::before { content: "›"; margin-right: .6rem; transition: rotate .15s; }
 details[open] summary::before { rotate: 90deg; }

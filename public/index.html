@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Scripts come from the app alone. Requests go out over https, because the client chooses their own provider. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https: ipc: http://ipc.localhost; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- A beta for invited testers, so search engines are asked to leave it out. -->
+<meta name="robots" content="noindex">
+<meta name="description" content="Finds tenders, runs each bid as a process, and prepares its docket.">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f6f6f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101211" media="(prefers-color-scheme: dark)">

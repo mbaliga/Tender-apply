@@ -21,7 +21,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: Browser version, path: dist, retention-days: 30 }
 
-  # Asks the two sources that answer without a key. It never blocks: their sites can be down for reasons of their own.
+  # Asks the sources that answer without a key. It never blocks: their sites can be down for reasons of their own.
   sources:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -32,12 +32,20 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: node test/live.mjs
+      - run: node scripts/tenders.mjs data/tenders.json
+      - if: always()
+        run: node test/live.mjs
+      # Two real bidding documents, the World Bank's own, filled with a made-up company.
+      - if: always()
+        run: |
+          curl -sSfL -m 90 -o works.docx https://thedocs.worldbank.org/en/doc/e9fa24f7369ed1bb71bd5deb4d5fc2cd-0290012025/original/SPD-RFB-Works-SEASH-Feb-2025.docx
+          curl -sSfL -m 90 -o small-works.docx https://thedocs.worldbank.org/en/doc/ce20d7a5623646d654f2a1c2fc2fb749-0290012025/original/SPD-RFB-Small-Works-without-SEASH-disqualification-2Envelope-Sep-2025.docx
+          node test/real-forms.mjs small-works.docx works.docx
       # Whether each provider lets a web page ask it. If it doesn't, that source works in the installed app alone.
       - if: always()
         run: |
           ask() { echo "== $1"; curl -sS -m 20 -o /dev/null -D - "${@:2}" -H 'Origin: https://example.com' | grep -iE '^(HTTP|access-control)' || true; }
-          ask 'World Bank' 'https://search.worldbank.org/api/v2/procnotices?format=json&rows=1'
+          ask 'The daily list' https://mbaliga.github.io/tender-apply/data/tenders.json
           ask 'TenderPulse' -X OPTIONS -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization' https://www.tenderpulse.co.in/api/v1/tenders
           ask 'TendersAPI' -X OPTIONS -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type' https://api.tendersapi.com/v1/tenders
 

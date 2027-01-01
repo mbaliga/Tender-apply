@@ -1,0 +1,35 @@
+# Builds the live app with today's open tenders and puts it on the gh-pages branch, which GitHub Pages serves. GitHub runs
+# a schedule only from the default branch, so the daily refresh starts once this file is on main.
+name: Live
+on:
+  push: { branches: [main, claude/pwa-thin-shell] }
+  schedule: [{ cron: '20 1 * * *' }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: live, cancel-in-progress: false }
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Get today's open tenders
+        run: |
+          node scripts/tenders.mjs data/tenders.json || {
+            echo '::warning::The dataset could not be read, so the last copy stays.'
+            mkdir -p data && git fetch -q origin gh-pages && git show FETCH_HEAD:data/tenders.json > data/tenders.json
+          }
+      - run: npm run build
+      - name: Put it on gh-pages
+        run: |
+          touch dist/.nojekyll
+          cd dist && git init -q -b gh-pages
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Live app from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

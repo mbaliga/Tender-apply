@@ -131,7 +131,7 @@ function tenders() {
   const s = desk.suggestions();
   if (!all.length) return welcome();
   return [
-    el('h1', {}, fits.length ? `${many(fits.length, 'tender')} to decide on` : under.length ? `${many(under.length, 'bid')} under way` : 'Nothing fits what you bid for yet'), adding(),
+    el('h1', {}, fits.length ? `${many(fits.length, 'tender')} to decide on` : under.length ? `${many(under.length, 'bid')} under way` : 'Nothing fits what you bid for yet'), origin(), adding(), beginning(),
     s.length > 0 && el('p', { class: 'nudge' }, button(`${s[0].say}?`, () => go({ page: 'rule' })), el('span', { class: 'soft' }, s.length > 1 ? `and ${many(s.length - 1, 'more suggestion')}, from your own decisions` : 'A suggestion, from your own decisions')),
     fits.length > 0 && el('section', {}, el('h2', {}, 'To decide'), fits.map((t) => tenderRow(t))),
     under.length > 0 && el('section', {}, el('h2', {}, 'Under way'), under.map((t) => tenderRow(t))),
@@ -139,6 +139,14 @@ function tenders() {
     done.length > 0 && el('section', {}, el('h2', {}, 'Finished', el('small', {}, String(done.length))), view.done ? done.reverse().map((t) => tenderRow(t)) : button('Show them', () => { view.done = true; draw(); })),
   ];
 }
+/** Where the real tenders in the list come from, and how old the list is. */
+function origin() {
+  const s = desk.records.sources.worldbank;
+  if (desk.practice || !s?.on) return null;
+  if (s.ok === false) return el('p', { class: 'soft' }, `The daily list of tenders didn't come: ${s.said}`);
+  return s.asOf && el('p', { class: 'soft' }, `Real open tenders in India, from the World Bank's open data of ${day(s.asOf)}.`);
+}
+const beginning = () => !desk.practice && !desk.records.company.name && el('div', { class: 'row' }, button('Say what you bid for', () => go({ page: 'rule' })), button('Fill in your company', () => go({ page: 'company' })), button('Try it with practice tenders', practise));
 const welcome = () => [
   el('h1', {}, 'Add your first tender'), adding(),
   el('section', { class: 'first' }, el('h2', {}, 'New here?'), el('div', { class: 'row' }, !desk.practice && button('Try it with practice tenders', practise), button('Fill in your company', () => go({ page: 'company' })), button('Say what you bid for', () => go({ page: 'rule' })))),
@@ -155,11 +163,12 @@ function tender() {
   return [
     back,
     el('div', { class: 'head' }, days(t), el('div', {}, el('h1', {}, n.title), el('p', {}, some(n.issuer, n.place, n.value && rupees(n.value))),
+      n.category && el('p', { class: 'soft' }, n.category),
       el('p', { class: 'soft' }, some(n.closes ? `Closes ${longTime(n.closes)}` : 'No closing date yet. Look it up first.', n.reference, `From ${n.seenIn}`)))),
     t.changes.map((c) => el('p', { class: 'strong' }, `${c.what} changed from ${when(c.before)} to ${when(c.after)}`)),
     t.bid?.steps && strip(t), t.bid?.problem && el('p', { class: 'strong' }, `The process stopped: ${t.bid.problem}`),
     now(t), documents(t),
-    el('div', { class: 'row end' }, n.link && el('a', { class: 'quiet', href: n.link, target: '_blank', rel: 'noopener noreferrer' }, "The provider's page"), button('Correct the details', () => { view.edit = true; draw(); }),
+    el('div', { class: 'row end' }, button('Correct the details', () => { view.edit = true; draw(); }),
       !t.bid?.decision && button(t.hidden ? 'Bring back' : 'Put away', () => act(() => desk.hide(view.key, !t.hidden)))),
     history(t),
   ];
@@ -264,8 +273,12 @@ function finished(t) {
     el('div', { class: 'row' }, found.length > 0 && button(found.length === 1 ? 'See what it suggests' : `See its ${found.length} suggestions`, () => go({ page: 'rule' }), 'act'), button(passed ? 'Decide again' : 'Correct the result', () => act(() => desk.undo(view.key, passed ? 'decide' : b.result === 'not submitted' ? 'submit' : 'result')))));
 }
 function documents(t) {
-  return el('section', {}, el('h2', {}, 'Tender document'), (t.docs ?? []).map((d) => el('div', { class: 'item two' }, el('div', { class: 'name' }, d.file, el('small', {}, `${many(d.pages, 'page')} read${d.scanned ? ', some from a scan' : ''}`)), el('div', { class: 'do' }, button('Open', () => openFile(d.file), 'quiet', { 'aria-label': `Open ${d.file}` })))),
-    el('div', { class: 'row' }, pick(t.docs?.length ? 'Add another' : 'Add it, and the app reads its conditions', { accept: READS }, (name, b) => act(withPdf(() => desk.addDocument(view.key, name, b)), 'Read'))));
+  const { link, seenIn } = t.notice;
+  return el('section', {}, el('h2', {}, 'Tender document'),
+    seenIn === 'World Bank' && el('p', { class: 'soft' }, "This notice is from the World Bank's open data, under CC BY 4.0. Its page says the closing hour and where to get the papers. Copy the notice's words and paste them here, and the app reads its conditions."),
+    (t.docs ?? []).map((d) => el('div', { class: 'item two' }, el('div', { class: 'name' }, d.file, el('small', {}, `${many(d.pages, 'page')} read${d.scanned ? ', some from a scan' : ''}`)), el('div', { class: 'do' }, button('Open', () => openFile(d.file), 'quiet', { 'aria-label': `Open ${d.file}` })))),
+    view.words && form([field("The notice's or the document's words", el('textarea', { name: 'text', required: true }), 'wide')], 'Read it', async (v) => { view.words = false; await act(() => desk.addDocument(view.key, 'Pasted notice.txt', new TextEncoder().encode(v.text)), 'Read'); }, button('Cancel', () => { view.words = false; draw(); })),
+    !view.words && el('div', { class: 'row' }, link && el('a', { class: 'quiet', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'Open its notice'), button('Paste its words', () => { view.words = true; draw(); }), pick(t.docs?.length ? 'Add another' : 'Add it, and the app reads its conditions', { accept: READS }, (name, b) => act(withPdf(() => desk.addDocument(view.key, name, b)), 'Read'))));
 }
 const SAID = { bid: 'to bid', pass: 'to pass', ready: 'ready', yes: 'yes', no: 'no', won: 'won', lost: 'lost', cancelled: 'cancelled' };
 const HANDED = { yes: 'submitted', no: 'not submitted' };
@@ -291,9 +304,17 @@ function filling(t) {
   const choose = (b, input) => el('select', { 'aria-label': `What ${b.label} is`, onchange: (e) => { const f = e.target.value; if (f) { taught[b.id] = f; input.value = answers[b.id] = desk.records.company[f] ? fillText(f) : ''; } else delete taught[b.id]; } },
     el('option', { value: '' }, 'Only for this form'), COMPANY.fields.map((f) => el('option', { value: f.id, selected: taught[b.id] === f.id }, `This is our ${f.label.toLowerCase().replace(/^(pan|gstin|epf|esi|pin)/, (x) => x.toUpperCase())}`)));
   return [button('‹ Back to the docket', back), el('h1', {}, open.name), el('p', {}, `${known} of ${many(mine.length, 'blank')} filled from your company file. ${known < mine.length ? 'Tell the app what the others are, and it knows them next time.' : ''}`),
-    el('div', { class: 'blanks' }, mine.map((b) => { const input = el('input', { value: answers[b.id], 'aria-label': b.label, oninput: (e) => { answers[b.id] = e.target.value; } }); return el('div', { class: 'blank' }, el('span', {}, mark(b.value ? 'full' : 'open', 16), b.label), input, !b.field ? choose(b, input) : el('span', { class: 'soft' }, b.value ? (b.learned ? 'You taught it this' : '') : 'Not in your company file')); })),
-    theirs.length > 0 && [el('h2', {}, 'Left blank for you'), el('ul', { class: 'lines' }, theirs.map((b) => el('li', {}, mark('yours', 18), el('span', {}, b.label))))],
+    grouped(mine, (b) => { const input = el('input', { value: answers[b.id], 'aria-label': b.label, oninput: (e) => { answers[b.id] = e.target.value; } }); return el('div', { class: 'blank' }, el('span', {}, mark(b.value ? 'full' : 'open', 16), b.label), input, !b.field ? choose(b, input) : el('span', { class: 'soft' }, b.value ? (b.learned ? 'You taught it this' : '') : 'Not in your company file')); }),
+    theirs.length > 12 ? el('p', { class: 'soft' }, `${theirs.length} more are left blank for you: prices, signatures, dates and declarations.`) : theirs.length > 0 && [el('h2', {}, 'Left blank for you'), el('ul', { class: 'lines' }, theirs.map((b) => el('li', {}, mark('yours', 18), el('span', {}, b.label))))],
     el('div', { class: 'row' }, button('Fill the form', async () => { const left = await act(() => desk.fillForm(view.key, i.id, open, answers, taught), (l) => (l.length ? `Filled, except: ${l.join(' ')}` : 'Filled. Open it, check it, then say so.')); if (left) { const words = document.getElementById('say').textContent; go({ page: 'tender', key: view.key }); say(words, left.length > 0); } }, 'act'), button('Cancel', back))];
+}
+/** A short form is one list. A whole tender document is a list for each form in it, open where the app knows an answer. */
+function grouped(blanks, row) {
+  if (blanks.length <= 40) return el('div', { class: 'blanks' }, blanks.map(row));
+  const groups = [];
+  for (const b of blanks) { if (!groups.length || groups.at(-1).name !== b.under) groups.push({ name: b.under, all: [] }); groups.at(-1).all.push(b); }
+  const known = (g) => g.all.filter((b) => b.value).length;
+  return groups.map((g) => el('details', { class: 'group', open: known(g) > 0 }, el('summary', {}, g.name ?? 'Before the first heading', el('small', {}, known(g) ? `${known(g)} of ${g.all.length} filled` : String(g.all.length))), el('div', { class: 'blanks' }, g.all.map(row))));
 }
 const fillText = (id) => { const v = desk.records.company[id], f = COMPANY.fields.find((x) => x.id === id); return f.type === 'MONEY' ? rupees(v).replace('₹', 'Rs. ') : f.type === 'DATE' ? longTime(`${v}T00:00`) : v; };
 
@@ -348,7 +369,7 @@ function source(s) {
   const inputs = s.asks.map((a) => field(a.label + (a.optional ? ', if you have one' : ''), el('input', { name: a.id, type: a.secret ? 'password' : 'text', autocomplete: 'off', spellcheck: 'false', value: a.secret ? '' : mine?.set?.[a.id] ?? '', placeholder: a.secret && has ? 'Saved. Type to replace it' : a.hint ?? '' }), a.id === 'url' ? 'wide' : ''));
   const save = async (v) => { const set = {}, key = {}; for (const a of s.asks) (a.secret ? key : set)[a.id] = (v[a.id] ?? '').trim(); if (await act(() => desk.setSource(s.id, true, set, key))) { view.source = null; await act(() => desk.look(s.id), (o) => `${o[0].name}: ${o[0].say}`); } };
   return el('div', { class: 'source' }, el('div', { class: 'item' }, el('div', { class: 'stand' }, mark(mine?.on ? (mine.ok === false ? 'broken' : 'full') : 'empty', 18), mine?.on ? (mine.ok === false ? 'Needs a look' : 'On') : 'Off'),
-    el('div', { class: 'name' }, el('span', { class: 'title' }, s.name), el('small', {}, s.about, s.shell && !inShell && ' It answers only the installed app for Windows, Mac, Linux or Android.'), mine?.said && el('small', { class: mine.ok === false ? 'strong' : '' }, `${ago(mine.tried)}: ${mine.said}`)),
+    el('div', { class: 'name' }, el('span', { class: 'title' }, s.name), el('small', {}, s.about, s.shell && !inShell && ' It answers only the installed app for Windows, Mac, Linux or Android.'), s.daily && el('small', {}, s.checked), mine?.said && el('small', { class: mine.ok === false ? 'strong' : '' }, `${ago(mine.tried)}: ${mine.said}`)),
     el('div', { class: 'do' }, mine?.on && button('Look now', () => act(() => desk.look(s.id), (o) => `${o[0].name}: ${o[0].say}`)), (s.asks.length > 0 || !mine?.on) && button(mine?.on ? 'Change' : 'Connect', () => (tools.preview ? say(PREVIEW.keys) : s.asks.length ? (view.source = open ? null : s.id, draw()) : save({}))), mine && button(mine.on ? 'Turn off' : 'Forget it', () => act(() => (mine.on ? desk.setSource(s.id, false) : desk.forgetSource(s.id)), mine.on ? 'Off' : 'Its key is gone too')))),
   open && form([inputs, el('p', { class: 'soft wide' }, s.checked, s.site && [' ', el('a', { href: s.site, target: '_blank', rel: 'noopener noreferrer' }, 'Their page')])], mine?.on ? 'Save and look' : 'Connect and look', save, button('Cancel', () => { view.source = null; draw(); })));
 }
@@ -374,10 +395,22 @@ function connections() {
     !desk.practice && el('section', {}, el('h2', {}, 'Your records', tip('Everything is on this device alone. A browser can clear what a site keeps, so save a backup now and then. It holds everything but your keys.')),
       el('div', { class: 'row' }, button('Save a backup', () => act(async () => { const b = await desk.backup(); return saveFile(b.name, b.bytes, 'application/zip'); }, 'Backup saved'), 'act plain'), pick('Put a backup back', { accept: '.zip' }, (_, b) => act(() => desk.restore(b), 'Your records are back')), button(`Earlier copies (${state.earlier.length})`, () => { view.earlier = !view.earlier; draw(); })),
       view.earlier && el('ul', { class: 'log' }, state.earlier.slice(0, 20).map((k) => el('li', {}, el('time', {}, ago(k.slice(0, 24))), el('span', {}), button('Go back to this', () => act(() => desk.store.goBack(k), 'Back as it was')))))),
-    el('section', {}, el('h2', {}, 'This app'), el('p', { class: 'soft' }, some(inShell ? 'The installed app' : matchMedia('(display-mode: standalone)').matches ? 'Installed from the browser' : 'In a browser', `Version ${__VERSION__}`)),
+    el('section', {}, el('h2', {}, 'This app'), el('p', { class: 'soft' }, some(inShell ? 'The installed app' : matchMedia('(display-mode: standalone)').matches ? 'Installed from the browser' : 'In a browser', `Version ${__VERSION__} (${__BUILD__})`)),
       el('div', { class: 'row' }, installer && button('Install it on this device', async () => { installer.prompt(); installer = null; draw(); }, 'act plain'), !desk.practice && button('Try it with practice tenders', practise)))];
 }
 const localStorageGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+
+// Telling us what went wrong. Nothing is sent by itself, and nothing of the company or its tenders goes in.
+
+function report() {
+  const on = Object.entries(desk.records.sources).filter(([, s]) => s.on).map(([id, s]) => `${id}${s.ok === false ? ' (not answering)' : ''}`).join(', ') || 'none';
+  const about = [`Version ${__VERSION__} (${__BUILD__})${inShell ? ', installed app' : matchMedia('(display-mode: standalone)').matches ? ', installed from the browser' : ', browser'}${desk.practice ? ', practice' : ''}`, `On: ${navigator.userAgent}`, `Screen: ${innerWidth} by ${innerHeight}`, `Sources: ${on}`].join('\n');
+  const box = el('textarea', { id: 'what', required: true }), text = () => `${box.value.trim()}\n\n${about}`;
+  return [el('h1', {}, 'Report a problem'), field('What did you do, what happened, and what did you expect?', box), el('p', { class: 'soft', style: 'margin-top:1.5rem' }, 'These details go with it:'), el('pre', {}, about),
+    el('p', {}, 'Leave out company and tender details. A report on GitHub is public.'),
+    el('div', { class: 'row' }, button('Copy the report', async () => { try { await navigator.clipboard.writeText(text()); say('Copied. Paste it in a message to whoever gave you this app.'); } catch { say("Copying isn't allowed here. Select the words and copy them yourself."); } }, 'act'),
+      button('Open it on GitHub', () => { const url = `https://github.com/mbaliga/tender-apply/issues/new?${new URLSearchParams({ title: 'Beta: ' + (box.value.trim().split('\n')[0].slice(0, 70) || 'a problem'), body: text() })}`; el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }).click(); }, 'act plain'))];
+}
 
 async function practise() {
   say('Setting out the practice tenders', true);
@@ -385,7 +418,7 @@ async function practise() {
   const next = await practiceDesk({ ...tools });
   desk = next; await refresh(); go({ page: 'tenders' });
 }
-const PAGES = { tenders: ['Tenders', tenders], tender: [null, tender], rule: ['What you bid for', rule], company: ['Company', company], process: ['Process', process], connections: ['Connections', connections] };
+const PAGES = { tenders: ['Tenders', tenders], tender: [null, tender], rule: ['What you bid for', rule], company: ['Company', company], process: ['Process', process], connections: ['Connections', connections], report: [null, report] };
 
 /** What was typed and not saved yet, so that something else changing on the page doesn't lose it. */
 function unsaved() {
@@ -402,8 +435,16 @@ function draw(keep = drawn === view.page) {
     desk.practice && el('div', { class: 'banner' }, el('span', {}, 'Practice. Everything here is made up.'), real ? button('Leave practice', async () => { desk = real; await refresh(); go({ page: 'tenders' }); }) : button('Start again', practise)),
     fresh && el('div', { class: 'banner' }, el('span', {}, 'A new version is ready.'), button('Use it', () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); fresh.postMessage('take over'); })),
   ];
-  main.replaceChildren(...[...banner, ...PAGES[view.page][1]()].flat(9).filter(Boolean));
+  const foot = view.page !== 'report' && el('footer', {}, el('span', { class: 'soft' }, 'Beta'), button('Report a problem', () => go({ page: 'report' })));
+  main.replaceChildren(...[...banner, ...PAGES[view.page][1](), foot].flat(9).filter(Boolean));
   for (const [name, value] of typed_) { const box = main.querySelector(`form [name="${CSS.escape(name)}"]`); if (box && !(view.page === 'company' && keep === 'saved')) box.value = value; }
+}
+
+/** Gets the day's real tenders without being asked. It never gets in the way: what goes wrong shows in the list and under Connections. */
+async function daily() {
+  if (desk.practice || (inShell && !desk.records.sources.worldbank?.on)) return;
+  const mine = desk;
+  try { const out = await mine.daily(); if (out.length && desk === mine && !busy && !view.fill && !document.querySelector('main textarea')) { await refresh(); draw(); } } catch (e) { console.error(e); }
 }
 
 export async function start({ open, tools: given }) {
@@ -411,12 +452,12 @@ export async function start({ open, tools: given }) {
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; if (view.page === 'connections') draw(); });
   addEventListener('fresh version', (e) => { fresh = e.detail; if (desk) draw(); });
   try {
-    if (open) { real = desk = await open(); navigator.storage?.persist?.(); await refresh(); draw(); } else await practise();
+    if (open) { real = desk = await open(); navigator.storage?.persist?.(); await refresh(); draw(); daily(); } else await practise();
   } catch (e) {
     console.error(e);
     document.getElementById('main').replaceChildren(el('h1', {}, "Your records can't be opened"), el('p', {}, e.message));
   }
   // Another window of the app may have changed the records.
-  document.addEventListener('visibilitychange', async () => { if (!document.hidden && desk && !desk.practice && !busy && !view.fill) { await refresh(); draw(); } });
+  document.addEventListener('visibilitychange', async () => { if (!document.hidden && desk && !desk.practice && !busy && !view.fill) { await refresh(); draw(); daily(); } });
   return { say };
 }

@@ -126,20 +126,29 @@ export class Desk {
   }
   async forgetSource(id) { await this.store.dropKey(id); await this.store.change((r) => { const { [id]: _, ...rest } = r.sources; return { ...r, sources: rest }; }); }
 
+  /** Starts with the daily list of real tenders, and asks for it again once half a day has passed. It needs no key and costs nothing. */
+  async daily() {
+    const { worldbank: s } = this.records.sources;
+    if (!s && !this.records.tenders.length) await this.setSource('worldbank', true, {});
+    else if (!s?.on || (s.ok && this.now() - new Date(s.tried) < 12 * 36e5)) return [];
+    return this.look('worldbank');
+  }
+
   /** Looks at one source, or at every one that is on. Gives a sentence for each. */
   async look(only = null) {
     const said = [];
     for (const [id, s] of Object.entries(this.records.sources)) {
       if (only ? id !== only : !s.on) continue;
       const source = sourceOf(id);
-      let say, ok = true;
+      let say, ok = true, as = s.asOf ?? null;
       try {
-        const { found, sample } = await look(source, s.set ?? {}, await this.store.key(id), { since: s.looked?.slice(0, 10), today: this.today, fetcher: this.tools.fetch, inShell: this.tools.inShell });
+        const { found, sample, asOf } = await look(source, s.set ?? {}, await this.store.key(id), { since: s.looked?.slice(0, 10), today: this.today, fetcher: this.tools.fetch, inShell: this.tools.inShell, home: this.tools.home });
+        if (asOf) as = asOf;
         const open = found.filter((f) => !f.notice.closes || f.notice.closes.slice(0, 10) >= this.today);
         const did = open.length ? await this.take(open, sample) : 'Nothing new';
         say = `${found.length} read, ${did.toLowerCase()}${sample ? '. These are its samples, not real tenders' : ''}`;
       } catch (e) { say = saying(e) ?? 'It answered in a way the app can\'t read.'; ok = false; if (!known(e)) console.error(e?.name); }
-      await this.store.change((r) => ({ ...r, sources: { ...r.sources, [id]: { ...r.sources[id], said: say, ok, tried: this.at, ...(ok && { looked: this.at }) } } }));
+      await this.store.change((r) => ({ ...r, sources: { ...r.sources, [id]: { ...r.sources[id], said: say, ok, tried: this.at, ...(as && { asOf: as }), ...(ok && { looked: this.at }) } } }));
       said.push({ id, name: source.name, say, ok });
     }
     return said;

@@ -1,6 +1,6 @@
 // Opens the built shell on Linux and checks what it adds: that a request leaves by its own way, and that it can't write
-// anywhere that nobody picked. Needs tauri-driver and WebKitWebDriver. Give the app's path; add `online` to ask the
-// World Bank for real.
+// anywhere that nobody picked. Needs tauri-driver and WebKitWebDriver. Give the app's path; add `online` to get the day's
+// real tenders from the live app.
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 const [, , application, online] = process.argv;
@@ -23,7 +23,6 @@ try {
   if (online) {
     await press('Connections');
     await run("[...document.querySelectorAll('.source')].find((s) => s.textContent.includes('World Bank')).querySelector('.do button').click()");
-    await run("document.querySelector('.source form .act').click()");
     let said = ''; for (let n = 0; n < 60 && !said.includes('World Bank:'); n++) { await wait(1000); said = await run("return document.getElementById('say').textContent"); }
     console.log(said); assert.match(said, /World Bank: \d+ read/);
   } else console.log('A request, as the shell answers it here:', await run("const r = await __TAURI__.http.fetch('https://registry.npmjs.org/'); return r.status"));

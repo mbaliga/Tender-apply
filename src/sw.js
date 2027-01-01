@@ -13,6 +13,10 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== home.origin || !url.pathname.startsWith(home.pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    // The list of open tenders changes every day, so the network comes first and the last copy is for when there is none.
+    if (url.pathname.startsWith(`${home.pathname}data/`)) {
+      try { const fresh = await fetch(e.request, { cache: 'no-cache' }); if (fresh.ok) await cache.put(e.request, fresh.clone()); return fresh; } catch { return (await cache.match(e.request)) ?? Response.error(); }
+    }
     const kept = await cache.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true });
     if (kept) return kept;
     const fresh = await fetch(e.request);

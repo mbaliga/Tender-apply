@@ -41,6 +41,9 @@ const around = (text, at, length) => {
   return text.slice(from, to < 0 ? undefined : to).trim().slice(0, 260);
 };
 
+const STAFF = /\b(personnel|staff|specialists?|engineers?|managers?|supervisors?|experts?|team leader|degree|diploma|graduates?|addressing issues)\b/i;
+const BIDDER = /\b(bidders?|tenderers?|firms?|agency|agencies|company|contractors?|applicants?|service providers?)\b/i;
+
 /** Splits at a full stop before a capital, but not after "Rs." or "No.". */
 const END = /(?<!\b(?:[Rr][Ss]|RS|[Nn]os?|NO|Sl|INR|Ltd|LTD|Pvt|PVT|[Aa]pprox|M\/[Ss]|Dr|St|Cl|cl|[Vv]iz))\.\s+(?=\p{Lu})/gu;
 function sentences(text) {
@@ -58,10 +61,12 @@ export function readAsks(pages) {
   const flat = pages.map((p) => ({ page: p.page, text: p.text.replace(/\s+/g, ' ') }));
   const each = (find, on) => { for (const p of flat) for (const m of p.text.matchAll(find)) if (on(m, p) !== false) return; };
   // A figure belongs to the sentence that names it. Without this, a turnover given as a share takes the next clause's rupees.
-  const within = (find, on) => { for (const p of flat) for (const s of sentences(p.text)) for (const m of s.text.matchAll(find)) if (on(m, p, s.at + m.index) !== false) return; };
+  const within = (find, on) => { for (const p of flat) for (const s of sentences(p.text)) for (const m of s.text.matchAll(find)) if (on(m, p, s.at + m.index, s.text) !== false) return; };
   for (const f of FIND) {
     if (facts.some((x) => x.id === f.id)) continue;
-    within(f.re, (m, p, at) => {
+    // Years asked of an engineer or a supervisor aren't asked of the company.
+    within(f.re, (m, p, at, sentence) => {
+      if (f.id === 'years' && STAFF.test(sentence) && !BIDDER.test(sentence)) return false;
       const value = f.amount ? money(`${m[1]} ${m[2] || ''}`) : m[1];
       // "Rs. 5" by itself is a clause number or a stray figure.
       if (!value || (f.amount && Number(value) < 100) || (f.count && !Number(value))) return false;
